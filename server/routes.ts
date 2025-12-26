@@ -421,7 +421,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/seed", async (_req, res) => {
+  app.post("/api/seed", requireManager, async (_req, res) => {
     try {
       const existingAdmin = await storage.getUserByUsername("admin@purehands.org");
       if (!existingAdmin) {

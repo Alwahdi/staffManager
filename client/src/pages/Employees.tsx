@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,10 +34,6 @@ export default function Employees() {
   const { data: employees = [], isLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
-
-  useEffect(() => {
-    fetch("/api/seed", { method: "POST" }).catch(console.error);
-  }, []);
 
   const filteredEmployees = employees.filter(
     (emp) =>

@@ -37,6 +37,13 @@ export default function Login({ onLogin }: LoginProps) {
       });
       const data = await response.json();
       if (data.success && data.user?.role) {
+        if (data.user.role === "manager") {
+          try {
+            await apiRequest("POST", "/api/seed", {});
+          } catch (seedError) {
+            console.log("Seed already completed or failed:", seedError);
+          }
+        }
         onLogin(data.user.role, data.user.region);
       } else {
         throw new Error("Login failed");

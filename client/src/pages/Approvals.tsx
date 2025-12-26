@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { DashboardFilters } from "@/components/DashboardFilters";
 import { TimeEntryCard } from "@/components/TimeEntryCard";
 import { ExpenseCard } from "@/components/ExpenseCard";
@@ -13,131 +14,130 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
-import { Clock, DollarSign, Calendar, User, MapPin, Briefcase, Check, X, Edit, Save, Heart } from "lucide-react";
-
-interface TimeEntry {
-  id: string;
-  date: Date;
-  hours: number;
-  location: string;
-  project: string;
-  priority: "high" | "medium" | "low";
-  status: "pending" | "approved" | "rejected";
-  employeeName: string;
-  description?: string;
-}
-
-interface ExpenseEntry {
-  id: string;
-  date: Date;
-  amount: number;
-  description: string;
-  paymentMethod: string;
-  status: "pending" | "approved" | "rejected";
-  employeeName: string;
-  hasAttachments: boolean;
-  category?: string;
-}
-
-interface PTOEntry {
-  id: string;
-  startDate: Date;
-  endDate: Date;
-  leaveType: string;
-  status: "pending" | "approved" | "rejected";
-  employeeName: string;
-  duration: number;
-}
+import { Clock, DollarSign, Calendar, User, MapPin, Briefcase, Check, X } from "lucide-react";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { TimeEntry, Expense, PTORequest } from "@shared/schema";
 
 export default function Approvals() {
   const { toast } = useToast();
   
   const [viewTimeEntry, setViewTimeEntry] = useState<TimeEntry | null>(null);
   const [isTimeDialogOpen, setIsTimeDialogOpen] = useState(false);
-  const [isTimeEditing, setIsTimeEditing] = useState(false);
   
-  const [viewExpense, setViewExpense] = useState<ExpenseEntry | null>(null);
+  const [viewExpense, setViewExpense] = useState<Expense | null>(null);
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false);
-  const [isExpenseEditing, setIsExpenseEditing] = useState(false);
   
-  const [viewPTO, setViewPTO] = useState<PTOEntry | null>(null);
+  const [viewPTO, setViewPTO] = useState<PTORequest | null>(null);
   const [isPTODialogOpen, setIsPTODialogOpen] = useState(false);
 
-  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([
-    { id: "1", date: new Date(2025, 10, 25), hours: 8, location: "Downtown Office", project: "Community Outreach", priority: "high", status: "pending", employeeName: "Ahmed Hassan", description: "Door-to-door community engagement" },
-    { id: "2", date: new Date(2025, 10, 24), hours: 6, location: "Remote", project: "Fundraising", priority: "medium", status: "pending", employeeName: "Fatima Ahmed" },
-    { id: "3", date: new Date(2025, 10, 23), hours: 7, location: "North Branch", project: "Education", priority: "low", status: "pending", employeeName: "Omar Ibrahim" },
-  ]);
+  const { data: timeEntries = [], isLoading: loadingTime } = useQuery<TimeEntry[]>({
+    queryKey: ["/api/time-entries"],
+  });
 
-  const [expenses, setExpenses] = useState<ExpenseEntry[]>([
-    { id: "1", date: new Date(2025, 10, 24), amount: 245.50, description: "Marketing materials", paymentMethod: "Cash", status: "pending", employeeName: "Sarah Abdullah", hasAttachments: true, category: "Marketing" },
-    { id: "2", date: new Date(2025, 10, 22), amount: 150.00, description: "Event supplies", paymentMethod: "Credit Card", status: "pending", employeeName: "Zahra Williams", hasAttachments: false, category: "Events" },
-  ]);
+  const { data: expenses = [], isLoading: loadingExpenses } = useQuery<Expense[]>({
+    queryKey: ["/api/expenses"],
+  });
 
-  const [ptoRequests, setPTORequests] = useState<PTOEntry[]>([
-    { id: "1", startDate: new Date(2025, 11, 15), endDate: new Date(2025, 11, 20), leaveType: "Vacation", status: "pending", employeeName: "Omar Ibrahim", duration: 5 },
-    { id: "2", startDate: new Date(2025, 11, 1), endDate: new Date(2025, 11, 2), leaveType: "Personal", status: "pending", employeeName: "Maryam Rashid", duration: 2 },
-  ]);
+  const { data: ptoRequests = [], isLoading: loadingPTO } = useQuery<PTORequest[]>({
+    queryKey: ["/api/pto-requests"],
+  });
 
-  const handleApprove = (type: string, id: string) => {
-    if (type === "Time entry") {
-      setTimeEntries(entries => entries.map(e => e.id === id ? { ...e, status: "approved" as const } : e));
+  const { data: employees = [] } = useQuery<any[]>({
+    queryKey: ["/api/employees"],
+  });
+
+  const approveTimeEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/time-entries/${id}`, { status: "approved" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
+      toast({ title: "Approved", description: "Time entry has been approved." });
       setIsTimeDialogOpen(false);
-    } else if (type === "Expense") {
-      setExpenses(entries => entries.map(e => e.id === id ? { ...e, status: "approved" as const } : e));
-      setIsExpenseDialogOpen(false);
-    } else if (type === "PTO request") {
-      setPTORequests(entries => entries.map(e => e.id === id ? { ...e, status: "approved" as const } : e));
-      setIsPTODialogOpen(false);
-    }
-    toast({
-      title: "Approved",
-      description: `${type} has been approved successfully.`,
-    });
-  };
+    },
+  });
 
-  const handleReject = (type: string, id: string) => {
-    if (type === "Time entry") {
-      setTimeEntries(entries => entries.map(e => e.id === id ? { ...e, status: "rejected" as const } : e));
+  const rejectTimeEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/time-entries/${id}`, { status: "rejected" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
+      toast({ title: "Rejected", description: "Time entry has been rejected.", variant: "destructive" });
       setIsTimeDialogOpen(false);
-    } else if (type === "Expense") {
-      setExpenses(entries => entries.map(e => e.id === id ? { ...e, status: "rejected" as const } : e));
+    },
+  });
+
+  const approveExpenseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/expenses/${id}`, { status: "approved" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({ title: "Approved", description: "Expense has been approved." });
       setIsExpenseDialogOpen(false);
-    } else if (type === "PTO request") {
-      setPTORequests(entries => entries.map(e => e.id === id ? { ...e, status: "rejected" as const } : e));
+    },
+  });
+
+  const rejectExpenseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/expenses/${id}`, { status: "rejected" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({ title: "Rejected", description: "Expense has been rejected.", variant: "destructive" });
+      setIsExpenseDialogOpen(false);
+    },
+  });
+
+  const approvePTOMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/pto-requests/${id}`, { status: "approved" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pto-requests"] });
+      toast({ title: "Approved", description: "PTO request has been approved." });
       setIsPTODialogOpen(false);
-    }
-    toast({
-      title: "Rejected",
-      description: `${type} has been rejected.`,
-      variant: "destructive",
-    });
-  };
+    },
+  });
 
-  const handleViewTimeEntry = (entry: TimeEntry) => {
-    setViewTimeEntry(entry);
-    setIsTimeEditing(false);
-    setIsTimeDialogOpen(true);
-  };
+  const rejectPTOMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/pto-requests/${id}`, { status: "rejected" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pto-requests"] });
+      toast({ title: "Rejected", description: "PTO request has been rejected.", variant: "destructive" });
+      setIsPTODialogOpen(false);
+    },
+  });
 
-  const handleViewExpense = (expense: ExpenseEntry) => {
-    setViewExpense(expense);
-    setIsExpenseEditing(false);
-    setIsExpenseDialogOpen(true);
-  };
-
-  const handleViewPTO = (pto: PTOEntry) => {
-    setViewPTO(pto);
-    setIsPTODialogOpen(true);
+  const getEmployeeName = (employeeId: string) => {
+    const emp = employees.find((e: any) => e.id === employeeId);
+    return emp?.name || "Unknown";
   };
 
   const pendingTimeEntries = timeEntries.filter(e => e.status === "pending");
   const pendingExpenses = expenses.filter(e => e.status === "pending");
   const pendingPTORequests = ptoRequests.filter(e => e.status === "pending");
+
+  const isLoading = loadingTime || loadingExpenses || loadingPTO;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -172,17 +172,17 @@ export default function Approvals() {
                 <TimeEntryCard
                   key={entry.id}
                   id={entry.id}
-                  date={entry.date}
+                  date={new Date(entry.date)}
                   hours={entry.hours}
                   location={entry.location}
                   project={entry.project}
-                  priority={entry.priority}
-                  status={entry.status}
-                  employeeName={entry.employeeName}
+                  priority={entry.priority as "high" | "medium" | "low"}
+                  status={entry.status as "pending" | "approved" | "rejected"}
+                  employeeName={getEmployeeName(entry.employeeId)}
                   showActions
-                  onView={() => handleViewTimeEntry(entry)}
-                  onApprove={() => handleApprove('Time entry', entry.id)}
-                  onReject={() => handleReject('Time entry', entry.id)}
+                  onView={() => { setViewTimeEntry(entry); setIsTimeDialogOpen(true); }}
+                  onApprove={() => approveTimeEntryMutation.mutate(entry.id)}
+                  onReject={() => rejectTimeEntryMutation.mutate(entry.id)}
                 />
               ))}
             </div>
@@ -200,17 +200,17 @@ export default function Approvals() {
                 <ExpenseCard
                   key={expense.id}
                   id={expense.id}
-                  date={expense.date}
+                  date={new Date(expense.date)}
                   amount={expense.amount}
                   description={expense.description}
                   paymentMethod={expense.paymentMethod}
-                  status={expense.status}
-                  employeeName={expense.employeeName}
-                  hasAttachments={expense.hasAttachments}
+                  status={expense.status as "pending" | "approved" | "rejected"}
+                  employeeName={getEmployeeName(expense.employeeId)}
+                  hasAttachments={expense.hasAttachments || false}
                   showActions
-                  onView={() => handleViewExpense(expense)}
-                  onApprove={() => handleApprove('Expense', expense.id)}
-                  onReject={() => handleReject('Expense', expense.id)}
+                  onView={() => { setViewExpense(expense); setIsExpenseDialogOpen(true); }}
+                  onApprove={() => approveExpenseMutation.mutate(expense.id)}
+                  onReject={() => rejectExpenseMutation.mutate(expense.id)}
                 />
               ))}
             </div>
@@ -228,16 +228,16 @@ export default function Approvals() {
                 <PTOCard
                   key={request.id}
                   id={request.id}
-                  startDate={request.startDate}
-                  endDate={request.endDate}
+                  startDate={new Date(request.startDate)}
+                  endDate={new Date(request.endDate)}
                   leaveType={request.leaveType}
-                  status={request.status}
-                  employeeName={request.employeeName}
+                  status={request.status as "pending" | "approved" | "rejected"}
+                  employeeName={getEmployeeName(request.employeeId)}
                   duration={request.duration}
                   showActions
-                  onView={() => handleViewPTO(request)}
-                  onApprove={() => handleApprove('PTO request', request.id)}
-                  onReject={() => handleReject('PTO request', request.id)}
+                  onView={() => { setViewPTO(request); setIsPTODialogOpen(true); }}
+                  onApprove={() => approvePTOMutation.mutate(request.id)}
+                  onReject={() => rejectPTOMutation.mutate(request.id)}
                 />
               ))}
             </div>
@@ -265,93 +265,60 @@ export default function Approvals() {
                   <User className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-muted-foreground text-xs">Submitted by</p>
-                    <p className="font-medium">{viewTimeEntry.employeeName}</p>
+                    <p className="font-medium">{getEmployeeName(viewTimeEntry.employeeId)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-muted-foreground text-xs">Date</p>
-                    <p className="font-medium">{format(viewTimeEntry.date, "MMM dd, yyyy")}</p>
+                    <p className="font-medium">{format(new Date(viewTimeEntry.date), "MMM dd, yyyy")}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-muted p-3 rounded-md space-y-3">
+              <div className="bg-muted p-3 rounded-md space-y-2 text-sm">
                 <h4 className="font-semibold text-sm">Entry Details</h4>
-                {isTimeEditing ? (
-                  <div className="space-y-3">
-                    <div>
-                      <Label className="text-xs">Hours</Label>
-                      <Input type="number" defaultValue={viewTimeEntry.hours} className="mt-1" step="0.5" />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Project</Label>
-                      <Input defaultValue={viewTimeEntry.project} className="mt-1" />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Location</Label>
-                      <Input defaultValue={viewTimeEntry.location} className="mt-1" />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Description</Label>
-                      <Textarea defaultValue={viewTimeEntry.description || ""} className="mt-1" />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">Hours:</span>
-                      <span className="font-bold text-lg">{viewTimeEntry.hours}h</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Briefcase className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">Project:</span>
-                      <span>{viewTimeEntry.project}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">Location:</span>
-                      <span>{viewTimeEntry.location}</span>
-                    </div>
-                    {viewTimeEntry.description && (
-                      <div className="mt-2 pt-2 border-t">
-                        <p className="text-muted-foreground text-xs mb-1">Description</p>
-                        <p>{viewTimeEntry.description}</p>
-                      </div>
-                    )}
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Hours:</span>
+                  <span className="font-bold text-lg">{viewTimeEntry.hours}h</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Briefcase className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Project:</span>
+                  <span>{viewTimeEntry.project}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Location:</span>
+                  <span>{viewTimeEntry.location}</span>
+                </div>
+                {viewTimeEntry.description && (
+                  <div className="mt-2 pt-2 border-t">
+                    <p className="text-muted-foreground text-xs mb-1">Description</p>
+                    <p>{viewTimeEntry.description}</p>
                   </div>
                 )}
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
-                {isTimeEditing ? (
-                  <>
-                    <Button onClick={() => { setIsTimeEditing(false); toast({ title: "Changes Saved" }); }}>
-                      <Save className="h-4 w-4 mr-1" />
-                      Save Changes
-                    </Button>
-                    <Button variant="outline" onClick={() => setIsTimeEditing(false)}>
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button onClick={() => handleApprove('Time entry', viewTimeEntry.id)} className="bg-chart-2 hover:bg-chart-2/90">
-                      <Check className="h-4 w-4 mr-1" />
-                      Approve
-                    </Button>
-                    <Button onClick={() => handleReject('Time entry', viewTimeEntry.id)} variant="destructive">
-                      <X className="h-4 w-4 mr-1" />
-                      Reject
-                    </Button>
-                    <Button onClick={() => setIsTimeEditing(true)} variant="outline">
-                      <Edit className="h-4 w-4 mr-1" />
-                      Edit
-                    </Button>
-                  </>
-                )}
+                <Button 
+                  onClick={() => approveTimeEntryMutation.mutate(viewTimeEntry.id)} 
+                  className="bg-chart-2 hover:bg-chart-2/90"
+                  disabled={approveTimeEntryMutation.isPending}
+                >
+                  {approveTimeEntryMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
+                  Approve
+                </Button>
+                <Button 
+                  onClick={() => rejectTimeEntryMutation.mutate(viewTimeEntry.id)} 
+                  variant="destructive"
+                  disabled={rejectTimeEntryMutation.isPending}
+                >
+                  {rejectTimeEntryMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <X className="h-4 w-4 mr-1" />}
+                  Reject
+                </Button>
               </div>
             </div>
           )}
@@ -378,14 +345,14 @@ export default function Approvals() {
                   <User className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-muted-foreground text-xs">Submitted by</p>
-                    <p className="font-medium">{viewExpense.employeeName}</p>
+                    <p className="font-medium">{getEmployeeName(viewExpense.employeeId)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-muted-foreground text-xs">Date</p>
-                    <p className="font-medium">{format(viewExpense.date, "MMM dd, yyyy")}</p>
+                    <p className="font-medium">{format(new Date(viewExpense.date), "MMM dd, yyyy")}</p>
                   </div>
                 </div>
               </div>
@@ -408,12 +375,20 @@ export default function Approvals() {
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
-                <Button onClick={() => handleApprove('Expense', viewExpense.id)} className="bg-chart-2 hover:bg-chart-2/90">
-                  <Check className="h-4 w-4 mr-1" />
+                <Button 
+                  onClick={() => approveExpenseMutation.mutate(viewExpense.id)} 
+                  className="bg-chart-2 hover:bg-chart-2/90"
+                  disabled={approveExpenseMutation.isPending}
+                >
+                  {approveExpenseMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
                   Approve
                 </Button>
-                <Button onClick={() => handleReject('Expense', viewExpense.id)} variant="destructive">
-                  <X className="h-4 w-4 mr-1" />
+                <Button 
+                  onClick={() => rejectExpenseMutation.mutate(viewExpense.id)} 
+                  variant="destructive"
+                  disabled={rejectExpenseMutation.isPending}
+                >
+                  {rejectExpenseMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <X className="h-4 w-4 mr-1" />}
                   Reject
                 </Button>
               </div>
@@ -442,7 +417,7 @@ export default function Approvals() {
                   <User className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-muted-foreground text-xs">Requested by</p>
-                    <p className="font-medium">{viewPTO.employeeName}</p>
+                    <p className="font-medium">{getEmployeeName(viewPTO.employeeId)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -456,16 +431,30 @@ export default function Approvals() {
 
               <div className="bg-muted p-3 rounded-md space-y-2 text-sm">
                 <h4 className="font-semibold text-sm">Leave Period</h4>
-                <p>{format(viewPTO.startDate, "MMMM dd, yyyy")} - {format(viewPTO.endDate, "MMMM dd, yyyy")}</p>
+                <p>{format(new Date(viewPTO.startDate), "MMMM dd, yyyy")} - {format(new Date(viewPTO.endDate), "MMMM dd, yyyy")}</p>
+                {viewPTO.reason && (
+                  <div className="mt-2 pt-2 border-t">
+                    <p className="text-muted-foreground text-xs mb-1">Reason</p>
+                    <p>{viewPTO.reason}</p>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
-                <Button onClick={() => handleApprove('PTO request', viewPTO.id)} className="bg-chart-2 hover:bg-chart-2/90">
-                  <Check className="h-4 w-4 mr-1" />
+                <Button 
+                  onClick={() => approvePTOMutation.mutate(viewPTO.id)} 
+                  className="bg-chart-2 hover:bg-chart-2/90"
+                  disabled={approvePTOMutation.isPending}
+                >
+                  {approvePTOMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
                   Approve
                 </Button>
-                <Button onClick={() => handleReject('PTO request', viewPTO.id)} variant="destructive">
-                  <X className="h-4 w-4 mr-1" />
+                <Button 
+                  onClick={() => rejectPTOMutation.mutate(viewPTO.id)} 
+                  variant="destructive"
+                  disabled={rejectPTOMutation.isPending}
+                >
+                  {rejectPTOMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <X className="h-4 w-4 mr-1" />}
                   Reject
                 </Button>
               </div>
