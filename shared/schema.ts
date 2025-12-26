@@ -1,18 +1,192 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, real, date, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { relations } from "drizzle-orm";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  role: text("role").notNull().default("employee"),
+  employeeId: varchar("employee_id"),
 });
+
+export const employees = pgTable("employees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone"),
+  position: text("position").notNull(),
+  department: text("department"),
+  region: text("region").notNull(),
+  hireDate: date("hire_date"),
+  status: text("status").notNull().default("active"),
+  avatar: text("avatar"),
+  ptoDaysTotal: integer("pto_days_total").notNull().default(20),
+  ptoDaysUsed: integer("pto_days_used").notNull().default(0),
+});
+
+export const timeEntries = pgTable("time_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").notNull(),
+  date: date("date").notNull(),
+  hours: real("hours").notNull(),
+  location: text("location").notNull(),
+  project: text("project").notNull(),
+  description: text("description"),
+  priority: text("priority").notNull().default("medium"),
+  status: text("status").notNull().default("pending"),
+  submittedBy: varchar("submitted_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const expenses = pgTable("expenses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").notNull(),
+  date: date("date").notNull(),
+  amount: real("amount").notNull(),
+  description: text("description").notNull(),
+  category: text("category"),
+  paymentMethod: text("payment_method").notNull(),
+  hasAttachments: boolean("has_attachments").default(false),
+  status: text("status").notNull().default("pending"),
+  submittedBy: varchar("submitted_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const ptoRequests = pgTable("pto_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  leaveType: text("leave_type").notNull(),
+  hours: real("hours"),
+  duration: integer("duration").notNull(),
+  reason: text("reason"),
+  status: text("status").notNull().default("pending"),
+  submittedBy: varchar("submitted_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const fundraisingEvents = pgTable("fundraising_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: text("type").notNull(),
+  date: date("date").notNull(),
+  guest: text("guest"),
+  venue: text("venue").notNull(),
+  speaker: text("speaker"),
+  goal: real("goal").notNull(),
+  collected: real("collected").default(0),
+  comment: text("comment"),
+  hasDocuments: boolean("has_documents").default(false),
+  status: text("status").notNull().default("pending"),
+  submittedBy: varchar("submitted_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const annualPlanItems = pgTable("annual_plan_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  region: text("region").notNull(),
+  year: integer("year").notNull(),
+  eventType: text("event_type").notNull(),
+  eventsOrPeople: integer("events_or_people").default(0),
+  expectedPerEventPerson: real("expected_per_event_person").default(0),
+  goal: real("goal").default(0),
+  jan: real("jan").default(0),
+  feb: real("feb").default(0),
+  mar: real("mar").default(0),
+  apr: real("apr").default(0),
+  may: real("may").default(0),
+  jun: real("jun").default(0),
+  jul: real("jul").default(0),
+  aug: real("aug").default(0),
+  sep: real("sep").default(0),
+  oct: real("oct").default(0),
+  nov: real("nov").default(0),
+  dec: real("dec").default(0),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const employeesRelations = relations(employees, ({ many }) => ({
+  timeEntries: many(timeEntries),
+  expenses: many(expenses),
+  ptoRequests: many(ptoRequests),
+}));
+
+export const timeEntriesRelations = relations(timeEntries, ({ one }) => ({
+  employee: one(employees, {
+    fields: [timeEntries.employeeId],
+    references: [employees.id],
+  }),
+}));
+
+export const expensesRelations = relations(expenses, ({ one }) => ({
+  employee: one(employees, {
+    fields: [expenses.employeeId],
+    references: [employees.id],
+  }),
+}));
+
+export const ptoRequestsRelations = relations(ptoRequests, ({ one }) => ({
+  employee: one(employees, {
+    fields: [ptoRequests.employeeId],
+    references: [employees.id],
+  }),
+}));
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+  role: true,
+  employeeId: true,
+});
+
+export const insertEmployeeSchema = createInsertSchema(employees).omit({
+  id: true,
+});
+
+export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertExpenseSchema = createInsertSchema(expenses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPTORequestSchema = createInsertSchema(ptoRequests).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFundraisingEventSchema = createInsertSchema(fundraisingEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAnnualPlanItemSchema = createInsertSchema(annualPlanItems).omit({
+  id: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
+export type Employee = typeof employees.$inferSelect;
+
+export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;
+export type TimeEntry = typeof timeEntries.$inferSelect;
+
+export type InsertExpense = z.infer<typeof insertExpenseSchema>;
+export type Expense = typeof expenses.$inferSelect;
+
+export type InsertPTORequest = z.infer<typeof insertPTORequestSchema>;
+export type PTORequest = typeof ptoRequests.$inferSelect;
+
+export type InsertFundraisingEvent = z.infer<typeof insertFundraisingEventSchema>;
+export type FundraisingEvent = typeof fundraisingEvents.$inferSelect;
+
+export type InsertAnnualPlanItem = z.infer<typeof insertAnnualPlanItemSchema>;
+export type AnnualPlanItem = typeof annualPlanItems.$inferSelect;

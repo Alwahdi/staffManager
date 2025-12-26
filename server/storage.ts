@@ -1,38 +1,258 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  type User, type InsertUser,
+  type Employee, type InsertEmployee,
+  type TimeEntry, type InsertTimeEntry,
+  type Expense, type InsertExpense,
+  type PTORequest, type InsertPTORequest,
+  type FundraisingEvent, type InsertFundraisingEvent,
+  type AnnualPlanItem, type InsertAnnualPlanItem,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, asc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  getEmployees(): Promise<Employee[]>;
+  getEmployee(id: string): Promise<Employee | undefined>;
+  getEmployeesByRegion(region: string): Promise<Employee[]>;
+  createEmployee(employee: InsertEmployee): Promise<Employee>;
+  updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
+  
+  getTimeEntries(): Promise<TimeEntry[]>;
+  getTimeEntriesByEmployee(employeeId: string): Promise<TimeEntry[]>;
+  getTimeEntriesByStatus(status: string): Promise<TimeEntry[]>;
+  createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
+  updateTimeEntry(id: string, entry: Partial<InsertTimeEntry>): Promise<TimeEntry | undefined>;
+  
+  getExpenses(): Promise<Expense[]>;
+  getExpensesByEmployee(employeeId: string): Promise<Expense[]>;
+  getExpensesByStatus(status: string): Promise<Expense[]>;
+  createExpense(expense: InsertExpense): Promise<Expense>;
+  updateExpense(id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
+  
+  getPTORequests(): Promise<PTORequest[]>;
+  getPTORequestsByEmployee(employeeId: string): Promise<PTORequest[]>;
+  getPTORequestsByStatus(status: string): Promise<PTORequest[]>;
+  createPTORequest(request: InsertPTORequest): Promise<PTORequest>;
+  updatePTORequest(id: string, request: Partial<InsertPTORequest>): Promise<PTORequest | undefined>;
+  
+  getFundraisingEvents(): Promise<FundraisingEvent[]>;
+  getFundraisingEventsByStatus(status: string): Promise<FundraisingEvent[]>;
+  createFundraisingEvent(event: InsertFundraisingEvent): Promise<FundraisingEvent>;
+  updateFundraisingEvent(id: string, event: Partial<InsertFundraisingEvent>): Promise<FundraisingEvent | undefined>;
+  
+  getAnnualPlanItems(region: string, year: number): Promise<AnnualPlanItem[]>;
+  createAnnualPlanItem(item: InsertAnnualPlanItem): Promise<AnnualPlanItem>;
+  updateAnnualPlanItem(id: string, item: Partial<InsertAnnualPlanItem>): Promise<AnnualPlanItem | undefined>;
+  deleteAnnualPlanItem(id: string): Promise<boolean>;
+  initializeAnnualPlan(region: string, year: number): Promise<AnnualPlanItem[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async getEmployees(): Promise<Employee[]> {
+    return db.select().from(employees);
+  }
+
+  async getEmployee(id: string): Promise<Employee | undefined> {
+    const [employee] = await db.select().from(employees).where(eq(employees.id, id));
+    return employee;
+  }
+
+  async getEmployeesByRegion(region: string): Promise<Employee[]> {
+    return db.select().from(employees).where(eq(employees.region, region));
+  }
+
+  async createEmployee(employee: InsertEmployee): Promise<Employee> {
+    const [newEmployee] = await db.insert(employees).values(employee).returning();
+    return newEmployee;
+  }
+
+  async updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined> {
+    const [updated] = await db.update(employees).set(employee).where(eq(employees.id, id)).returning();
+    return updated;
+  }
+
+  async getTimeEntries(): Promise<TimeEntry[]> {
+    return db.select().from(timeEntries);
+  }
+
+  async getTimeEntriesByEmployee(employeeId: string): Promise<TimeEntry[]> {
+    return db.select().from(timeEntries).where(eq(timeEntries.employeeId, employeeId));
+  }
+
+  async getTimeEntriesByStatus(status: string): Promise<TimeEntry[]> {
+    return db.select().from(timeEntries).where(eq(timeEntries.status, status));
+  }
+
+  async createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry> {
+    const [newEntry] = await db.insert(timeEntries).values(entry).returning();
+    return newEntry;
+  }
+
+  async updateTimeEntry(id: string, entry: Partial<InsertTimeEntry>): Promise<TimeEntry | undefined> {
+    const [updated] = await db.update(timeEntries).set(entry).where(eq(timeEntries.id, id)).returning();
+    return updated;
+  }
+
+  async getExpenses(): Promise<Expense[]> {
+    return db.select().from(expenses);
+  }
+
+  async getExpensesByEmployee(employeeId: string): Promise<Expense[]> {
+    return db.select().from(expenses).where(eq(expenses.employeeId, employeeId));
+  }
+
+  async getExpensesByStatus(status: string): Promise<Expense[]> {
+    return db.select().from(expenses).where(eq(expenses.status, status));
+  }
+
+  async createExpense(expense: InsertExpense): Promise<Expense> {
+    const [newExpense] = await db.insert(expenses).values(expense).returning();
+    return newExpense;
+  }
+
+  async updateExpense(id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined> {
+    const [updated] = await db.update(expenses).set(expense).where(eq(expenses.id, id)).returning();
+    return updated;
+  }
+
+  async getPTORequests(): Promise<PTORequest[]> {
+    return db.select().from(ptoRequests);
+  }
+
+  async getPTORequestsByEmployee(employeeId: string): Promise<PTORequest[]> {
+    return db.select().from(ptoRequests).where(eq(ptoRequests.employeeId, employeeId));
+  }
+
+  async getPTORequestsByStatus(status: string): Promise<PTORequest[]> {
+    return db.select().from(ptoRequests).where(eq(ptoRequests.status, status));
+  }
+
+  async createPTORequest(request: InsertPTORequest): Promise<PTORequest> {
+    const [newRequest] = await db.insert(ptoRequests).values(request).returning();
+    return newRequest;
+  }
+
+  async updatePTORequest(id: string, request: Partial<InsertPTORequest>): Promise<PTORequest | undefined> {
+    const [updated] = await db.update(ptoRequests).set(request).where(eq(ptoRequests.id, id)).returning();
+    return updated;
+  }
+
+  async getFundraisingEvents(): Promise<FundraisingEvent[]> {
+    return db.select().from(fundraisingEvents);
+  }
+
+  async getFundraisingEventsByStatus(status: string): Promise<FundraisingEvent[]> {
+    return db.select().from(fundraisingEvents).where(eq(fundraisingEvents.status, status));
+  }
+
+  async createFundraisingEvent(event: InsertFundraisingEvent): Promise<FundraisingEvent> {
+    const [newEvent] = await db.insert(fundraisingEvents).values(event).returning();
+    return newEvent;
+  }
+
+  async updateFundraisingEvent(id: string, event: Partial<InsertFundraisingEvent>): Promise<FundraisingEvent | undefined> {
+    const [updated] = await db.update(fundraisingEvents).set(event).where(eq(fundraisingEvents.id, id)).returning();
+    return updated;
+  }
+
+  async getAnnualPlanItems(region: string, year: number): Promise<AnnualPlanItem[]> {
+    return db.select().from(annualPlanItems)
+      .where(and(eq(annualPlanItems.region, region), eq(annualPlanItems.year, year)))
+      .orderBy(asc(annualPlanItems.sortOrder));
+  }
+
+  async createAnnualPlanItem(item: InsertAnnualPlanItem): Promise<AnnualPlanItem> {
+    const [newItem] = await db.insert(annualPlanItems).values(item).returning();
+    return newItem;
+  }
+
+  async updateAnnualPlanItem(id: string, item: Partial<InsertAnnualPlanItem>): Promise<AnnualPlanItem | undefined> {
+    const [updated] = await db.update(annualPlanItems).set(item).where(eq(annualPlanItems.id, id)).returning();
+    return updated;
+  }
+
+  async deleteAnnualPlanItem(id: string): Promise<boolean> {
+    const [deleted] = await db.delete(annualPlanItems).where(eq(annualPlanItems.id, id)).returning();
+    return !!deleted;
+  }
+
+  async initializeAnnualPlan(region: string, year: number): Promise<AnnualPlanItem[]> {
+    const existing = await this.getAnnualPlanItems(region, year);
+    if (existing.length > 0) {
+      return existing;
+    }
+
+    const defaultEventTypes = [
+      "Major Donors, Personal visit, Drs, Professionals etc",
+      "Fundraising Dinner events",
+      "Quran Night Fundraising",
+      "Masjids Friday fundraising",
+      "Ramadan Friday",
+      "Ramadan Taraweeh",
+      "Ramadan Iftar Fundraising",
+      "Orphans Sponsorship",
+      "Emergency fundraising for others",
+      "Zakah, & Sadaqah from Mosques",
+      "Zakatul Fitr from Mosques",
+      "Online Donations",
+      "Special Projects Hamilah",
+      "Solicit sponsorship for events",
+      "Reach out to masjids via call, email, text etc",
+      "Personal Visit to Masjids",
+      "Recruit new volunteers",
+      "reach out to key people",
+      "Create team to help in Fundraising",
+      "Attend Workshop",
+      "Donors appreciation and updates",
+      "Conduct event to attract volunteers",
+      "Imams Meeting, Amja, Convention, conference, events",
+      "Sisters campaign",
+      "Youth, MSA, student Camping",
+      "Visit with companies",
+      "Deliver Khutbah for other region",
+      "Perform Fundraisin events for other regions",
+      "Conduct trainin workshop",
+      "Establish and expand new offices",
+      "Others"
+    ];
+
+    const items: AnnualPlanItem[] = [];
+    for (let i = 0; i < defaultEventTypes.length; i++) {
+      const item = await this.createAnnualPlanItem({
+        region,
+        year,
+        eventType: defaultEventTypes[i],
+        sortOrder: i,
+        eventsOrPeople: 0,
+        expectedPerEventPerson: 0,
+        goal: 0,
+        jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 0,
+        jul: 0, aug: 0, sep: 0, oct: 0, nov: 0, dec: 0
+      });
+      items.push(item);
+    }
+    return items;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

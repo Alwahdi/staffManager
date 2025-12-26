@@ -1,0 +1,120 @@
+1. Project Overview and Goal
+
+Project: Purehands Employee Tracking System (ETS) Full Development
+Goal: To fully develop and deploy a single, highly responsive web application (SPA/PWA) based on the requirements defined after the initial free showcase. The application must support three distinct user roles and manage time, leave, and expense tracking, providing a native-like experience on mobile devices.
+Target Platforms: Web (Desktop/Browser) with mandatory mobile-first, fluid responsiveness for optimal viewing on all screen sizes.
+Timeline (Development Cycle): 6 Weeks
+
+2. Recommended Technology Stack
+
+We recommend a modern, unified stack optimized for a responsive web application:
+
+Frontend: React/Next.js (Single, mobile-friendly application)
+
+Styling: Tailwind CSS (Mandatory for responsive design)
+
+Backend/API: Node.js (Express or NestJS)
+
+Database: MongoDB (NoSQL) or PostgreSQL (Relational)
+
+3. User Roles and Permissions (Architecture)
+
+The system must implement a strict three-tier role-based access control (RBAC):
+
+Employee (الموظفين):
+
+Can view their own profile.
+
+Can submit Time/Activity entries (with mandatory fields).
+
+Can submit Expense reports (with attachments).
+
+Can submit PTO requests.
+
+Manager (المدراء):
+
+All Employee permissions.
+
+Can view, filter, and approve/reject their direct reports' submissions (Time, Expense, PTO).
+
+Can edit the confidential Manager Notes on an Employee's profile.
+
+Director (المدراء التنفيذيون):
+
+All Manager permissions (organizational-wide, not limited to direct reports).
+
+Access to the global, advanced filtering dashboard.
+
+Access to Masjids priority management.
+
+4. Detailed Feature Requirements (Scope of Work)
+
+The following features must be implemented within the single, responsive web application:
+
+4.1. UI/UX and Dashboard Refinements
+
+Advanced Global Filtering (Dashboard): Implement a robust search and filtering mechanism on the main dashboard for Directors and Managers. Filtering must support:
+
+Employee Name search (التصفية حسب اسم الموظف).
+
+Location/Site (الموقع).
+
+Date Range (النطاق الزمني).
+
+Project/Task.
+
+Simplified Sidebar Navigation (شريط جانبي مبسط): Consolidate redundant links into fewer, more logical category headings (e.g., "Tracking & Submissions," "Management"). The sidebar must collapse/hide cleanly on mobile views.
+
+Unified Action Menu (إجراءات موحدة): Replace any single-action icons (like "View Details") in lists/tables with a dedicated, contextual Action Menu (...). This menu must dynamically offer actions relevant to the user's role and the record status, such as View Details, Approve/Reject, Download Report, and Edit Profile.
+
+4.2. Role-Based Data and Activity Controls
+
+Enhanced Employee Profile (تحسين ملف تعريف الموظف): Add fields to the employee data model, visible/editable by Managers/Directors:
+
+Job Title (المسمى الوظيفي).
+
+Department (القسم).
+
+Confidential Manager Notes/Bio (ملاحظات المدير).
+
+Mandatory Activity Data (ضوابط النشاط): Enforce required data input for all Time/Activity submissions:
+
+City/Work Location (المدينة/موقع العمل).
+
+Project/Task Code (رمز المشروع/المهمة).
+
+Priority Tagging System (وضع علامات الأولوية): Implement a system to assign and display priority/status tags to time entries, tasks, or Masjids: High, Medium, Low. This categorization must be visible to managers for oversight.
+
+4.3. Critical Form Development
+
+Expense Submission Form (نموذج إرسال النفقات): Develop a stand-alone form for Employees that includes:
+
+Itemized details (Description, Amount).
+
+Total Amount Collected.
+
+Payment Method selection (Cash, Card, Check, etc.).
+
+File/Image Attachment capabilities (for receipts, invoices).
+
+PTO Request Form (نموذج طلب إجازة): Develop the form for Employees to submit leave requests, including:
+
+Type of leave (Vacation, Sick, etc.).
+
+Start/End dates.
+
+Automated routing and display for Managerial approval/rejection.
+
+5. Deliverables and Testing
+
+The final submission must include:
+
+Complete, clean, and well-structured source code for the single responsive web application and backend API.
+
+Database schema definition.
+
+Comprehensive unit and integration tests ensuring the core business logic (especially RBAC and approval workflows) is sound.
+
+Documentation outlining the deployment steps and API endpoints.
+
+A fully functional demonstration of the system covering all three user roles and the new features (Forms, Filtering, and Action Menus).

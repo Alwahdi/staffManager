@@ -1,30 +1,193 @@
+import { useState, useEffect } from "react";
 import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "./lib/queryClient";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/AppSidebar";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import NotFound from "@/pages/not-found";
+import Dashboard from "@/pages/Dashboard";
+import TimeEntries from "@/pages/TimeEntries";
+import Expenses from "@/pages/Expenses";
+import PTORequests from "@/pages/PTORequests";
+import Approvals from "@/pages/Approvals";
+import Employees from "@/pages/Employees";
+import Fundraising from "@/pages/Fundraising";
+import AnnualPlan from "@/pages/AnnualPlan";
+import Login from "@/pages/Login";
+import { Button } from "@/components/ui/button";
+import { LogOut, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
-function Router() {
+type UserRole = "employee" | "manager" | null;
+
+interface UserInfo {
+  role: "employee" | "manager";
+  region?: string;
+}
+
+function EmployeeRouter({ userRegion }: { userRegion?: string }) {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/">
+        <Dashboard userRole="employee" />
+      </Route>
+      <Route path="/time-entries">
+        <TimeEntries isManager={false} />
+      </Route>
+      <Route path="/expenses">
+        <Expenses isManager={false} />
+      </Route>
+      <Route path="/pto-requests">
+        <PTORequests isManager={false} />
+      </Route>
+      <Route path="/annual-plan">
+        <AnnualPlan isManager={false} userRegion={userRegion} />
+      </Route>
+      <Route path="/fundraising">
+        <Fundraising isManager={false} />
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-function App() {
+function ManagerRouter() {
+  return (
+    <Switch>
+      <Route path="/">
+        <Dashboard userRole="manager" />
+      </Route>
+      <Route path="/time-entries">
+        <TimeEntries isManager={true} />
+      </Route>
+      <Route path="/expenses">
+        <Expenses isManager={true} />
+      </Route>
+      <Route path="/pto-requests">
+        <PTORequests isManager={true} />
+      </Route>
+      <Route path="/annual-plan">
+        <AnnualPlan isManager={true} />
+      </Route>
+      <Route path="/approvals" component={Approvals} />
+      <Route path="/employees" component={Employees} />
+      <Route path="/fundraising">
+        <Fundraising isManager={true} />
+      </Route>
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function AuthenticatedApp({ userInfo, onLogout }: { userInfo: UserInfo; onLogout: () => void }) {
+  const { toast } = useToast();
+
+  const style = {
+    "--sidebar-width": "16rem",
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiRequest("POST", "/api/auth/logout");
+      queryClient.clear();
+      onLogout();
+    } catch (error) {
+      toast({
+        title: "Logout failed",
+        description: "Unable to log out. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full">
+        <AppSidebar userRole={userInfo.role} />
+        <div className="flex flex-col flex-1 overflow-hidden">
+          <header className="flex items-center justify-between p-2 border-b">
+            <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground hidden md:block">
+                {userInfo.role === "manager" ? "Admin" : "Employee"}
+              </span>
+              <ThemeToggle />
+              <Button 
+                size="icon" 
+                variant="ghost" 
+                onClick={handleLogout}
+                data-testid="button-logout"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          </header>
+          <main className="flex-1 overflow-auto">
+            {userInfo.role === "manager" ? <ManagerRouter /> : <EmployeeRouter userRegion={userInfo.region} />}
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function AppContent() {
+  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+
+  useEffect(() => {
+    const checkSession = async () => {
+      try {
+        const response = await fetch("/api/auth/session", { credentials: "include" });
+        const data = await response.json();
+        if (data.authenticated && data.user?.role) {
+          setUserInfo({
+            role: data.user.role,
+            region: data.user.region
+          });
+        }
+      } catch (error) {
+        console.error("Session check failed:", error);
+      } finally {
+        setIsCheckingSession(false);
+      }
+    };
+    checkSession();
+  }, []);
+
+  const handleLogin = (role: "employee" | "manager", region?: string) => {
+    setUserInfo({ role, region });
+  };
+
+  const handleLogout = () => {
+    setUserInfo(null);
+  };
+
+  if (isCheckingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!userInfo) {
+    return <Login onLogin={handleLogin} />;
+  }
+
+  return <AuthenticatedApp userInfo={userInfo} onLogout={handleLogout} />;
+}
+
+export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <AppContent />
         <Toaster />
-        <Router />
       </TooltipProvider>
     </QueryClientProvider>
   );
 }
-
-export default App;
