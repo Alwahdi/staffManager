@@ -13,7 +13,37 @@ import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
 import bcrypt from "bcrypt";
 
+async function initializeDefaultUsers() {
+  try {
+    const existingAdmin = await storage.getUserByUsername("admin@purehands.org");
+    if (!existingAdmin) {
+      const hashedAdminPassword = await bcrypt.hash("admin123", 10);
+      await storage.createUser({
+        username: "admin@purehands.org",
+        password: hashedAdminPassword,
+        role: "manager",
+      });
+      console.log("Created default admin user: admin@purehands.org");
+    }
+
+    const existingEmployee = await storage.getUserByUsername("employee@purehands.org");
+    if (!existingEmployee) {
+      const hashedEmployeePassword = await bcrypt.hash("employee123", 10);
+      await storage.createUser({
+        username: "employee@purehands.org",
+        password: hashedEmployeePassword,
+        role: "employee",
+      });
+      console.log("Created default employee user: employee@purehands.org");
+    }
+  } catch (error) {
+    console.error("Error initializing default users:", error);
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  
+  await initializeDefaultUsers();
   
   app.post("/api/auth/login", async (req, res) => {
     try {
