@@ -24,6 +24,10 @@ const httpServer = createServer(app);
 
 const MemoryStoreSession = MemoryStore(session);
 
+const isProduction = process.env.NODE_ENV === "production";
+
+app.set("trust proxy", 1);
+
 app.use(
   session({
     store: new MemoryStoreSession({
@@ -33,9 +37,10 @@ app.use(
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: false,
+      secure: isProduction,
       httpOnly: true,
       maxAge: 24 * 60 * 60 * 1000,
+      sameSite: isProduction ? "none" : "lax",
     },
   })
 );
