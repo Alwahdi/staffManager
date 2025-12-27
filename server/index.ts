@@ -3,7 +3,8 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import session from "express-session";
-import MemoryStore from "memorystore";
+import connectPgSimple from "connect-pg-simple";
+import { Pool } from "pg";
 
 declare module "express-session" {
   interface SessionData {
@@ -22,7 +23,10 @@ declare module "http" {
 const app = express();
 const httpServer = createServer(app);
 
-const MemoryStoreSession = MemoryStore(session);
+const PgStore = connectPgSimple(session);
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -30,8 +34,10 @@ app.set("trust proxy", 1);
 
 app.use(
   session({
-    store: new MemoryStoreSession({
-      checkPeriod: 86400000,
+    store: new PgStore({
+      pool,
+      tableName: "session",
+      createTableIfMissing: true,
     }),
     secret: process.env.SESSION_SECRET || "purehands-ets-secret-key-2025",
     resave: false,
