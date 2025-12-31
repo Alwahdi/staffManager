@@ -3,12 +3,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle, FileText } from "lucide-react";
 import { Link } from "wouter";
-import { useToast } from "@/hooks/use-toast";
 
 export default function CashCountForm() {
-  const { toast } = useToast();
+  const [isSubmitted, setIsSubmitted] = useState(false);
   const [bills, setBills] = useState({
     ones: "",
     fives: "",
@@ -53,11 +52,39 @@ export default function CashCountForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Cash Count Submitted",
-      description: "Your cash count form has been submitted successfully.",
-    });
+    setIsSubmitted(true);
   };
+
+  if (isSubmitted) {
+    return (
+      <div className="flex items-center justify-center min-h-[80vh] p-4">
+        <Card className="max-w-md w-full">
+          <CardContent className="pt-6 text-center space-y-6">
+            <div className="mx-auto w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+              <CheckCircle className="h-10 w-10 text-green-600 dark:text-green-400" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold">Cash Count Submitted Successfully</h2>
+              <p className="text-muted-foreground">
+                Your cash count form has been submitted successfully.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 pt-4">
+              <Link href="/documents">
+                <Button className="w-full" data-testid="button-return-documents">
+                  <FileText className="h-4 w-4 mr-2" />
+                  Return to Documents
+                </Button>
+              </Link>
+              <Button variant="outline" onClick={() => setIsSubmitted(false)} data-testid="button-submit-another">
+                Submit Another Count
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-4 md:p-6">
