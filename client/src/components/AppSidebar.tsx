@@ -92,7 +92,7 @@ export function AppSidebar({ userRole }: AppSidebarProps) {
           <img src={logoImage} alt="Purehands Logo" className="h-14 object-contain" />
         </div>
         <Badge 
-          className={userRole === "manager" ? "bg-white text-sidebar mt-2" : "bg-secondary text-secondary-foreground mt-2"}
+          className={userRole === "manager" ? "bg-white text-sidebar mt-2" : "bg-white/90 text-sidebar font-medium mt-2"}
           data-testid="badge-user-role"
         >
           {userRole === "manager" ? "Admin Portal" : "Employee Portal"}
