@@ -9,7 +9,8 @@ import {
   type FormSubmission, type InsertFormSubmission,
   type MasjidOutreach, type InsertMasjidOutreach,
   type OutreachContact, type InsertOutreachContact,
-  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts
+  type OutreachVisit, type InsertOutreachVisit,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, asc, desc } from "drizzle-orm";
@@ -71,6 +72,11 @@ export interface IStorage {
   createOutreachContact(contact: InsertOutreachContact): Promise<OutreachContact>;
   updateOutreachContact(id: string, contact: Partial<InsertOutreachContact>): Promise<OutreachContact | undefined>;
   deleteOutreachContact(id: string): Promise<boolean>;
+  
+  getVisitsByOrganization(organizationId: string): Promise<OutreachVisit[]>;
+  createOutreachVisit(visit: InsertOutreachVisit): Promise<OutreachVisit>;
+  updateOutreachVisit(id: string, visit: Partial<InsertOutreachVisit>): Promise<OutreachVisit | undefined>;
+  deleteOutreachVisit(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -359,6 +365,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteOutreachContact(id: string): Promise<boolean> {
     await db.delete(outreachContacts).where(eq(outreachContacts.id, id));
+    return true;
+  }
+
+  async getVisitsByOrganization(organizationId: string): Promise<OutreachVisit[]> {
+    return db.select().from(outreachVisits)
+      .where(eq(outreachVisits.organizationId, organizationId))
+      .orderBy(desc(outreachVisits.visitDate));
+  }
+
+  async createOutreachVisit(visit: InsertOutreachVisit): Promise<OutreachVisit> {
+    const [newVisit] = await db.insert(outreachVisits).values(visit).returning();
+    return newVisit;
+  }
+
+  async updateOutreachVisit(id: string, visit: Partial<InsertOutreachVisit>): Promise<OutreachVisit | undefined> {
+    const [updated] = await db.update(outreachVisits)
+      .set(visit)
+      .where(eq(outreachVisits.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteOutreachVisit(id: string): Promise<boolean> {
+    await db.delete(outreachVisits).where(eq(outreachVisits.id, id));
     return true;
   }
 }

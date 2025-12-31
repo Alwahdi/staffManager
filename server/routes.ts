@@ -632,6 +632,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/outreach-visits/organization/:organizationId", requireAuth, async (req, res) => {
+    try {
+      const visits = await storage.getVisitsByOrganization(req.params.organizationId);
+      res.json(visits);
+    } catch (error) {
+      console.error("Error fetching visits:", error);
+      res.status(500).json({ error: "Failed to fetch visits" });
+    }
+  });
+
+  app.post("/api/outreach-visits", requireAuth, async (req, res) => {
+    try {
+      const visit = await storage.createOutreachVisit(req.body);
+      res.status(201).json(visit);
+    } catch (error) {
+      console.error("Error creating visit:", error);
+      res.status(500).json({ error: "Failed to create visit" });
+    }
+  });
+
+  app.patch("/api/outreach-visits/:id", requireAuth, async (req, res) => {
+    try {
+      const visit = await storage.updateOutreachVisit(req.params.id, req.body);
+      if (!visit) {
+        return res.status(404).json({ error: "Visit not found" });
+      }
+      res.json(visit);
+    } catch (error) {
+      console.error("Error updating visit:", error);
+      res.status(500).json({ error: "Failed to update visit" });
+    }
+  });
+
+  app.delete("/api/outreach-visits/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteOutreachVisit(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting visit:", error);
+      res.status(500).json({ error: "Failed to delete visit" });
+    }
+  });
+
   app.post("/api/seed", requireManager, async (_req, res) => {
     try {
       const existingAdmin = await storage.getUserByUsername("admin@purehands.org");
