@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FileText, Clock, CheckCircle, XCircle, Eye } from "lucide-react";
+import { FileText, Clock, CheckCircle, XCircle } from "lucide-react";
 import { Link } from "wouter";
 import type { FormSubmission } from "@shared/schema";
 import { format } from "date-fns";
