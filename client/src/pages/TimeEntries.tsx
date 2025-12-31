@@ -1,11 +1,20 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Calendar, MapPin, Briefcase, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, Calendar, MapPin, Briefcase, Search, Check, X, Eye } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { TimeEntry } from "@shared/schema";
 
 interface TimeEntriesProps {
@@ -19,6 +28,9 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
     project: "all",
     priority: "all",
   });
+  const [viewEntry, setViewEntry] = useState<TimeEntry | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const { toast } = useToast();
 
   const { data: timeEntries = [], isLoading } = useQuery<TimeEntry[]>({
     queryKey: ["/api/time-entries"],
@@ -26,6 +38,30 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
 
   const { data: employees = [] } = useQuery<any[]>({
     queryKey: ["/api/employees"],
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/time-entries/${id}`, { status: "approved" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
+      toast({ title: "Approved", description: "Activity has been approved." });
+      setIsDialogOpen(false);
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/time-entries/${id}`, { status: "rejected" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
+      toast({ title: "Rejected", description: "Activity has been rejected.", variant: "destructive" });
+      setIsDialogOpen(false);
+    },
   });
 
   const getEmployeeName = (employeeId: string) => {
@@ -60,6 +96,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
   });
 
   const uniqueProjects = Array.from(new Set(timeEntries.map(e => e.project)));
+  const pendingCount = timeEntries.filter(e => e.status === "pending").length;
 
   if (isLoading) {
     return (
@@ -71,9 +108,16 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-bold mb-2">Activity Log</h1>
-        <p className="text-muted-foreground">View and track all work activities</p>
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold mb-2">Activity Log</h1>
+          <p className="text-muted-foreground">View and manage all work activities</p>
+        </div>
+        {isManager && pendingCount > 0 && (
+          <Badge className="bg-chart-4 text-white">
+            {pendingCount} Pending Approval{pendingCount > 1 ? "s" : ""}
+          </Badge>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -139,6 +183,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
                 <TableHead>Location</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -173,6 +218,42 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
                       {entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}
                     </Badge>
                   </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => { setViewEntry(entry); setIsDialogOpen(true); }}
+                        data-testid={`button-view-${entry.id}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      {isManager && entry.status === "pending" && (
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-950"
+                            onClick={() => approveMutation.mutate(entry.id)}
+                            disabled={approveMutation.isPending}
+                            data-testid={`button-approve-${entry.id}`}
+                          >
+                            {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
+                            onClick={() => rejectMutation.mutate(entry.id)}
+                            disabled={rejectMutation.isPending}
+                            data-testid={`button-reject-${entry.id}`}
+                          >
+                            {rejectMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -183,6 +264,82 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
       <div className="text-sm text-muted-foreground">
         Showing {filteredEntries.length} of {timeEntries.length} activities
       </div>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="max-w-lg" data-testid="dialog-activity-details">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <Briefcase className="h-5 w-5 text-primary" />
+              <DialogTitle>Activity Details</DialogTitle>
+            </div>
+          </DialogHeader>
+          {viewEntry && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge className={statusColors[viewEntry.status]}>
+                  {viewEntry.status.charAt(0).toUpperCase() + viewEntry.status.slice(1)}
+                </Badge>
+                <Badge className={priorityColors[viewEntry.priority]} variant="outline">
+                  {viewEntry.priority.charAt(0).toUpperCase() + viewEntry.priority.slice(1)} Priority
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground text-xs">Employee</p>
+                  <p className="font-medium">{getEmployeeName(viewEntry.employeeId)}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-xs">Date</p>
+                  <p className="font-medium">{format(new Date(viewEntry.date), "MMM dd, yyyy")}</p>
+                </div>
+              </div>
+
+              <div className="bg-muted p-3 rounded-md space-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Project:</span>
+                  <span className="font-semibold">{viewEntry.project}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Location:</span>
+                  <span>{viewEntry.location}</span>
+                </div>
+                {viewEntry.description && (
+                  <div className="mt-2 pt-2 border-t">
+                    <p className="text-muted-foreground text-xs mb-1">Description</p>
+                    <p>{viewEntry.description}</p>
+                  </div>
+                )}
+              </div>
+
+              {isManager && viewEntry.status === "pending" && (
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button
+                    onClick={() => approveMutation.mutate(viewEntry.id)}
+                    className="bg-chart-2 hover:bg-chart-2/90"
+                    disabled={approveMutation.isPending}
+                    data-testid="button-dialog-approve"
+                  >
+                    {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
+                    Approve
+                  </Button>
+                  <Button
+                    onClick={() => rejectMutation.mutate(viewEntry.id)}
+                    variant="destructive"
+                    disabled={rejectMutation.isPending}
+                    data-testid="button-dialog-reject"
+                  >
+                    {rejectMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <X className="h-4 w-4 mr-1" />}
+                    Reject
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
