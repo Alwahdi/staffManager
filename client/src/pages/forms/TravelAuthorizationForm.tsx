@@ -1,0 +1,230 @@
+import { useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ArrowLeft, Send } from "lucide-react";
+import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+
+interface ExpenseItem {
+  name: string;
+  paymentMethod: string;
+  estimatedCost: string;
+}
+
+export default function TravelAuthorizationForm() {
+  const { toast } = useToast();
+  const [businessPurpose, setBusinessPurpose] = useState<string[]>([]);
+  const [expenses, setExpenses] = useState<Record<string, ExpenseItem>>({
+    airfare: { name: "Airfare", paymentMethod: "", estimatedCost: "" },
+    mileage: { name: "Mileage (personal vehicle)", paymentMethod: "", estimatedCost: "" },
+    rentalVehicle: { name: "Rental Vehicle", paymentMethod: "", estimatedCost: "" },
+    otherTransport: { name: "Other Transportation", paymentMethod: "", estimatedCost: "" },
+    lodging: { name: "Lodging", paymentMethod: "", estimatedCost: "" },
+    meals: { name: "Meals", paymentMethod: "", estimatedCost: "" },
+    registrationFee: { name: "Registration Fee", paymentMethod: "", estimatedCost: "" },
+    otherExpenses: { name: "Other Expenses", paymentMethod: "", estimatedCost: "" },
+  });
+
+  const handlePurposeChange = (purpose: string, checked: boolean) => {
+    if (checked) {
+      setBusinessPurpose([...businessPurpose, purpose]);
+    } else {
+      setBusinessPurpose(businessPurpose.filter(p => p !== purpose));
+    }
+  };
+
+  const handleExpenseChange = (key: string, field: keyof ExpenseItem, value: string) => {
+    setExpenses(prev => ({
+      ...prev,
+      [key]: { ...prev[key], [field]: value }
+    }));
+  };
+
+  const calculateTotal = () => {
+    return Object.values(expenses).reduce((sum, exp) => sum + (parseFloat(exp.estimatedCost) || 0), 0);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    toast({
+      title: "Form Submitted",
+      description: "Your travel authorization request has been submitted for approval.",
+    });
+  };
+
+  const paymentMethods = ["Employee Reimb.", "Dept. Prepaid", "Third-Party"];
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="flex items-center gap-4">
+        <Link href="/documents">
+          <Button variant="ghost" size="icon" data-testid="button-back">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+        </Link>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-primary">Travel Authorization Form</h1>
+          <p className="text-muted-foreground">Pure Hands - Yemen Relief</p>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="employeeName">Employee Name</Label>
+                <Input id="employeeName" placeholder="Enter your full name" required data-testid="input-employee-name" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="departureDate">Departure Date</Label>
+                <Input id="departureDate" type="date" required data-testid="input-departure-date" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="destination">Destination (City, State/Country)</Label>
+                <Input id="destination" placeholder="Enter destination" required data-testid="input-destination" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="returnDate">Return Date</Label>
+                <Input id="returnDate" type="date" required data-testid="input-return-date" />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="font-semibold">Business Purpose (check one)</Label>
+              <div className="flex flex-wrap gap-4">
+                {["Workshop", "Conference", "Meeting", "Field office visit", "General Expense/Fundraising/Others"].map((purpose) => (
+                  <div key={purpose} className="flex items-center space-x-2">
+                    <Checkbox 
+                      id={purpose.toLowerCase().replace(/\s+/g, '-')} 
+                      checked={businessPurpose.includes(purpose)}
+                      onCheckedChange={(checked) => handlePurposeChange(purpose, checked as boolean)}
+                      data-testid={`checkbox-${purpose.toLowerCase().replace(/\s+/g, '-')}`}
+                    />
+                    <Label htmlFor={purpose.toLowerCase().replace(/\s+/g, '-')} className="font-normal text-sm">{purpose}</Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="explanation">Explanation of Travel (attach additional information as necessary)</Label>
+              <Textarea 
+                id="explanation" 
+                placeholder="Describe the purpose and details of this travel..."
+                className="min-h-24"
+                data-testid="input-explanation"
+              />
+            </div>
+
+            <div className="border rounded-md p-4 space-y-4">
+              <h3 className="font-semibold">Expenses</h3>
+              
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {Object.entries(expenses).map(([key, expense]) => (
+                  <div key={key} className="border rounded-md p-3 space-y-3">
+                    <Label className="font-medium">{expense.name}</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Payment Method</Label>
+                        <select 
+                          className="w-full border rounded-md px-2 py-1 text-sm bg-background"
+                          value={expense.paymentMethod}
+                          onChange={(e) => handleExpenseChange(key, "paymentMethod", e.target.value)}
+                          data-testid={`select-${key}-payment`}
+                        >
+                          <option value="">Select...</option>
+                          {paymentMethods.map(method => (
+                            <option key={method} value={method}>{method}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Est. Cost</Label>
+                        <Input 
+                          type="number"
+                          step="0.01"
+                          placeholder="$0.00"
+                          value={expense.estimatedCost}
+                          onChange={(e) => handleExpenseChange(key, "estimatedCost", e.target.value)}
+                          data-testid={`input-${key}-cost`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t pt-4 flex justify-between items-center">
+                <span className="font-semibold">Total Estimated Costs:</span>
+                <span className="text-xl font-bold">${calculateTotal().toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-md border border-amber-200 dark:border-amber-800">
+              <p className="text-sm">
+                <strong>Important:</strong> When applicable, complete "Authorization of Employee Expenses 
+                to be Paid by a Third-Party Organization" form.
+              </p>
+            </div>
+
+            <div className="border rounded-md p-4 space-y-4">
+              <h3 className="font-semibold">Employee Certification</h3>
+              <p className="text-sm text-muted-foreground">
+                By signing below, I certify the requested travel is appropriate and necessary for conducting 
+                official PH business and agree to comply with the PH Travel Policy. (Please attach all the 
+                receipts to this form)
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="employeeSignature">Signature</Label>
+                  <Input id="employeeSignature" placeholder="Type your name as signature" required data-testid="input-employee-signature" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="employeeDate">Date</Label>
+                  <Input id="employeeDate" type="date" required data-testid="input-employee-date" />
+                </div>
+              </div>
+            </div>
+
+            <div className="border rounded-md p-4 space-y-4 bg-muted/50">
+              <h3 className="font-semibold">Department Head, Supervisor (or Designee) Authorization</h3>
+              <div className="space-y-2">
+                <Label htmlFor="printedNameTitle">Printed Name & Title</Label>
+                <Input id="printedNameTitle" disabled className="bg-background" data-testid="input-printed-name" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="supervisorSignature">Signature</Label>
+                  <Input id="supervisorSignature" disabled className="bg-background" data-testid="input-supervisor-signature" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="supervisorDate">Date</Label>
+                  <Input id="supervisorDate" disabled className="bg-background" data-testid="input-supervisor-date" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-4 pt-4">
+              <Link href="/documents">
+                <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
+              </Link>
+              <Button type="submit" data-testid="button-submit">
+                <Send className="h-4 w-4 mr-2" />
+                Submit Authorization
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

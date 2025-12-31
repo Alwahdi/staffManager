@@ -10,6 +10,7 @@ import {
   Package,
   Handshake,
   Target,
+  FileText,
 } from "lucide-react";
 import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
@@ -69,6 +70,12 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
       { title: "Masjid Outreach", url: "/masjid-outreach", icon: Building2, comingSoon: true },
       { title: "Donation Boxes", url: "/donation-boxes", icon: Package, comingSoon: true },
       { title: "Partner Orgs", url: "/partner-orgs", icon: Handshake, comingSoon: true },
+    ],
+  },
+  {
+    group: "Documents",
+    items: [
+      { title: "Forms", url: "/documents", icon: FileText },
     ],
   },
 ];

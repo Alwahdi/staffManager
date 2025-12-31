@@ -16,6 +16,13 @@ import Approvals from "@/pages/Approvals";
 import Employees from "@/pages/Employees";
 import Fundraising from "@/pages/Fundraising";
 import AnnualPlan from "@/pages/AnnualPlan";
+import Documents from "@/pages/Documents";
+import VacationLeaveForm from "@/pages/forms/VacationLeaveForm";
+import TravelExpensesForm from "@/pages/forms/TravelExpensesForm";
+import TravelAuthorizationForm from "@/pages/forms/TravelAuthorizationForm";
+import PublicAssistanceForm from "@/pages/forms/PublicAssistanceForm";
+import VolunteerApplicationForm from "@/pages/forms/VolunteerApplicationForm";
+import CashCountForm from "@/pages/forms/CashCountForm";
 import Login from "@/pages/Login";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
@@ -49,6 +56,13 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/fundraising">
         <Fundraising isManager={false} />
       </Route>
+      <Route path="/documents" component={Documents} />
+      <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
+      <Route path="/documents/travel-expenses" component={TravelExpensesForm} />
+      <Route path="/documents/travel-authorization" component={TravelAuthorizationForm} />
+      <Route path="/documents/public-assistance" component={PublicAssistanceForm} />
+      <Route path="/documents/volunteer-application" component={VolunteerApplicationForm} />
+      <Route path="/documents/cash-count" component={CashCountForm} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -77,6 +91,13 @@ function ManagerRouter() {
       <Route path="/fundraising">
         <Fundraising isManager={true} />
       </Route>
+      <Route path="/documents" component={Documents} />
+      <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
+      <Route path="/documents/travel-expenses" component={TravelExpensesForm} />
+      <Route path="/documents/travel-authorization" component={TravelAuthorizationForm} />
+      <Route path="/documents/public-assistance" component={PublicAssistanceForm} />
+      <Route path="/documents/volunteer-application" component={VolunteerApplicationForm} />
+      <Route path="/documents/cash-count" component={CashCountForm} />
       <Route component={NotFound} />
     </Switch>
   );
