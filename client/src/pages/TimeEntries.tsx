@@ -1,21 +1,11 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { TimeEntryCard } from "@/components/TimeEntryCard";
-import { Button } from "@/components/ui/button";
-import { Plus, Loader2 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { useQuery } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Calendar, MapPin, Briefcase, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useToast } from "@/hooks/use-toast";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { format } from "date-fns";
 import type { TimeEntry } from "@shared/schema";
 
 interface TimeEntriesProps {
@@ -23,15 +13,12 @@ interface TimeEntriesProps {
 }
 
 export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    date: "",
-    project: "",
-    location: "",
-    priority: "medium",
-    description: "",
+  const [filters, setFilters] = useState({
+    search: "",
+    status: "all",
+    project: "all",
+    priority: "all",
   });
-  const { toast } = useToast();
 
   const { data: timeEntries = [], isLoading } = useQuery<TimeEntry[]>({
     queryKey: ["/api/time-entries"],
@@ -41,48 +28,38 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
     queryKey: ["/api/employees"],
   });
 
-  const createMutation = useMutation({
-    mutationFn: async (data: any) => {
-      const res = await apiRequest("POST", "/api/time-entries", data);
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
-      toast({
-        title: "Activity Submitted",
-        description: "Your activity has been submitted for approval.",
-      });
-      setIsDialogOpen(false);
-      setFormData({ date: "", project: "", location: "", priority: "medium", description: "" });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to submit activity.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const employeeId = employees[0]?.id || "unknown";
-    createMutation.mutate({
-      employeeId,
-      date: formData.date,
-      hours: 8,
-      project: formData.project,
-      location: formData.location,
-      priority: formData.priority,
-      description: formData.description,
-      status: "pending",
-    });
-  };
-
   const getEmployeeName = (employeeId: string) => {
     const emp = employees.find((e: any) => e.id === employeeId);
-    return emp?.name;
+    return emp?.name || "Unknown";
   };
+
+  const statusColors: Record<string, string> = {
+    pending: "bg-chart-4 text-white",
+    approved: "bg-chart-2 text-white",
+    rejected: "bg-destructive text-destructive-foreground",
+  };
+
+  const priorityColors: Record<string, string> = {
+    high: "bg-red-500/10 text-red-600 dark:text-red-400",
+    medium: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400",
+    low: "bg-green-500/10 text-green-600 dark:text-green-400",
+  };
+
+  const filteredEntries = timeEntries.filter((entry) => {
+    const matchesSearch = 
+      entry.project.toLowerCase().includes(filters.search.toLowerCase()) ||
+      entry.location.toLowerCase().includes(filters.search.toLowerCase()) ||
+      (entry.description || "").toLowerCase().includes(filters.search.toLowerCase()) ||
+      getEmployeeName(entry.employeeId).toLowerCase().includes(filters.search.toLowerCase());
+    
+    const matchesStatus = filters.status === "all" || entry.status === filters.status;
+    const matchesProject = filters.project === "all" || entry.project === filters.project;
+    const matchesPriority = filters.priority === "all" || entry.priority === filters.priority;
+
+    return matchesSearch && matchesStatus && matchesProject && matchesPriority;
+  });
+
+  const uniqueProjects = Array.from(new Set(timeEntries.map(e => e.project)));
 
   if (isLoading) {
     return (
@@ -94,116 +71,118 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold mb-2">Activity Log</h1>
-          <p className="text-muted-foreground">Log your tasks and work activities</p>
-        </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-new-time-entry">
-              <Plus className="h-4 w-4 mr-2" />
-              New Entry
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Log Activity</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="date">Date</Label>
-                <Input 
-                  type="date" 
-                  id="date" 
-                  value={formData.date}
-                  onChange={(e) => setFormData({...formData, date: e.target.value})}
-                  required 
-                  data-testid="input-date" 
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="project">Project</Label>
-                <Select value={formData.project} onValueChange={(v) => setFormData({...formData, project: v})}>
-                  <SelectTrigger data-testid="select-project">
-                    <SelectValue placeholder="Select project" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Community Outreach">Community Outreach</SelectItem>
-                    <SelectItem value="Fundraising Campaign">Fundraising Campaign</SelectItem>
-                    <SelectItem value="Education Program">Education Program</SelectItem>
-                    <SelectItem value="Event Coordination">Event Coordination</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="location">Location</Label>
-                <Select value={formData.location} onValueChange={(v) => setFormData({...formData, location: v})}>
-                  <SelectTrigger data-testid="select-location">
-                    <SelectValue placeholder="Select location" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Downtown Office">Downtown Office</SelectItem>
-                    <SelectItem value="North Branch">North Branch</SelectItem>
-                    <SelectItem value="Remote">Remote</SelectItem>
-                    <SelectItem value="Field Work">Field Work</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="priority">Priority</Label>
-                <Select value={formData.priority} onValueChange={(v) => setFormData({...formData, priority: v})}>
-                  <SelectTrigger data-testid="select-priority">
-                    <SelectValue placeholder="Select priority" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea 
-                  id="description" 
-                  placeholder="Describe your work activities..." 
-                  value={formData.description}
-                  onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  data-testid="input-description" 
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={createMutation.isPending} data-testid="button-submit">
-                {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Submit Activity
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold mb-2">Activity Log</h1>
+        <p className="text-muted-foreground">View and track all work activities</p>
       </div>
 
-      {timeEntries.length === 0 ? (
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search activities..."
+            value={filters.search}
+            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+            className="pl-9"
+            data-testid="input-search"
+          />
+        </div>
+        <Select value={filters.status} onValueChange={(v) => setFilters({ ...filters, status: v })}>
+          <SelectTrigger className="w-[140px]" data-testid="filter-status">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+            <SelectItem value="rejected">Rejected</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filters.project} onValueChange={(v) => setFilters({ ...filters, project: v })}>
+          <SelectTrigger className="w-[180px]" data-testid="filter-project">
+            <SelectValue placeholder="Project" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Projects</SelectItem>
+            {uniqueProjects.map((project) => (
+              <SelectItem key={project} value={project}>{project}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filters.priority} onValueChange={(v) => setFilters({ ...filters, priority: v })}>
+          <SelectTrigger className="w-[140px]" data-testid="filter-priority">
+            <SelectValue placeholder="Priority" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Priority</SelectItem>
+            <SelectItem value="high">High</SelectItem>
+            <SelectItem value="medium">Medium</SelectItem>
+            <SelectItem value="low">Low</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {filteredEntries.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
-          No activities logged yet. Click "New Entry" to log your first activity.
+          {timeEntries.length === 0 
+            ? "No activities logged yet."
+            : "No activities match your filters."}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {timeEntries.map((entry) => (
-            <TimeEntryCard
-              key={entry.id}
-              id={entry.id}
-              date={new Date(entry.date)}
-              hours={entry.hours}
-              location={entry.location}
-              project={entry.project}
-              priority={entry.priority as "high" | "medium" | "low"}
-              status={entry.status as "pending" | "approved" | "rejected"}
-              employeeName={getEmployeeName(entry.employeeId)}
-              onView={() => console.log('View entry', entry.id)}
-            />
-          ))}
+        <div className="border rounded-md">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Employee</TableHead>
+                <TableHead>Project</TableHead>
+                <TableHead>Location</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredEntries.map((entry) => (
+                <TableRow key={entry.id} data-testid={`row-activity-${entry.id}`}>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      {format(new Date(entry.date), "MMM dd, yyyy")}
+                    </div>
+                  </TableCell>
+                  <TableCell>{getEmployeeName(entry.employeeId)}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Briefcase className="h-4 w-4 text-muted-foreground" />
+                      {entry.project}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      {entry.location}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge className={priorityColors[entry.priority]} variant="outline">
+                      {entry.priority.charAt(0).toUpperCase() + entry.priority.slice(1)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge className={statusColors[entry.status]} data-testid={`badge-status-${entry.status}`}>
+                      {entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
+
+      <div className="text-sm text-muted-foreground">
+        Showing {filteredEntries.length} of {timeEntries.length} activities
+      </div>
     </div>
   );
 }
