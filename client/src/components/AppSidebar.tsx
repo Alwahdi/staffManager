@@ -2,7 +2,6 @@ import {
   Home,
   Clock,
   DollarSign,
-  Calendar,
   Users,
   CheckSquare,
   Heart,
@@ -47,7 +46,6 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
     items: [
       { title: "Time Entries", url: "/time-entries", icon: Clock },
       { title: "Expenses", url: "/expenses", icon: DollarSign },
-      { title: "PTO Requests", url: "/pto-requests", icon: Calendar },
     ],
   },
   {
