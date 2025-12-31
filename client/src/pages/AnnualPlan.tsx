@@ -28,6 +28,7 @@ interface AnnualPlanItem {
   goal: number;
   current: number;
   status: "on_track" | "at_risk" | "completed" | "not_started";
+  approvalStatus: "approved" | "pending" | "rejected";
 }
 
 interface AnnualPlanProps {
@@ -67,15 +68,20 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
 
   const [planItems, setPlanItems] = useState<AnnualPlanItem[]>([
-    { id: "1", title: "Community Outreach Program", description: "Expand community engagement through door-to-door initiatives", region: "Northeast", quarter: "Q1", category: "Outreach", goal: 500, current: 350, status: "on_track" },
-    { id: "2", title: "Youth Education Initiative", description: "Launch after-school tutoring programs", region: "Northeast", quarter: "Q1", category: "Education", goal: 200, current: 180, status: "on_track" },
-    { id: "3", title: "Annual Fundraising Gala", description: "Host major fundraising event", region: "Northeast", quarter: "Q2", category: "Fundraising", goal: 50000, current: 35000, status: "at_risk" },
-    { id: "4", title: "Food Drive Campaign", description: "Collect and distribute food to families in need", region: "Southwest", quarter: "Q1", category: "Relief", goal: 1000, current: 1200, status: "completed" },
-    { id: "5", title: "Volunteer Recruitment", description: "Recruit and train new volunteers", region: "Southwest", quarter: "Q2", category: "Operations", goal: 50, current: 25, status: "at_risk" },
-    { id: "6", title: "Emergency Relief Fund", description: "Establish rapid response fund for disasters", region: "West", quarter: "Q3", category: "Relief", goal: 100000, current: 45000, status: "on_track" },
-    { id: "7", title: "Healthcare Clinic Expansion", description: "Open new community health clinic", region: "Southeast", quarter: "Q4", category: "Healthcare", goal: 1, current: 0, status: "not_started" },
-    { id: "8", title: "Senior Care Program", description: "Launch services for elderly community members", region: "Midwest", quarter: "Q2", category: "Care", goal: 100, current: 75, status: "on_track" },
+    { id: "1", title: "Community Outreach Program", description: "Expand community engagement through door-to-door initiatives", region: "Northeast", quarter: "Q1", category: "Outreach", goal: 500, current: 350, status: "on_track", approvalStatus: "approved" },
+    { id: "2", title: "Youth Education Initiative", description: "Launch after-school tutoring programs", region: "Northeast", quarter: "Q1", category: "Education", goal: 200, current: 180, status: "on_track", approvalStatus: "approved" },
+    { id: "3", title: "Annual Fundraising Gala", description: "Host major fundraising event", region: "Northeast", quarter: "Q2", category: "Fundraising", goal: 50000, current: 35000, status: "at_risk", approvalStatus: "approved" },
+    { id: "4", title: "Food Drive Campaign", description: "Collect and distribute food to families in need", region: "Southwest", quarter: "Q1", category: "Relief", goal: 1000, current: 1200, status: "completed", approvalStatus: "approved" },
+    { id: "5", title: "Volunteer Recruitment", description: "Recruit and train new volunteers", region: "Southwest", quarter: "Q2", category: "Operations", goal: 50, current: 25, status: "at_risk", approvalStatus: "approved" },
+    { id: "6", title: "Emergency Relief Fund", description: "Establish rapid response fund for disasters", region: "West", quarter: "Q3", category: "Relief", goal: 100000, current: 45000, status: "on_track", approvalStatus: "approved" },
+    { id: "7", title: "Healthcare Clinic Expansion", description: "Open new community health clinic", region: "Southeast", quarter: "Q4", category: "Healthcare", goal: 1, current: 0, status: "not_started", approvalStatus: "approved" },
+    { id: "8", title: "Senior Care Program", description: "Launch services for elderly community members", region: "Midwest", quarter: "Q2", category: "Care", goal: 100, current: 75, status: "on_track", approvalStatus: "approved" },
   ]);
+
+  const canEditItem = (item: AnnualPlanItem) => {
+    if (isManager) return true;
+    return item.region === userRegion;
+  };
 
   const filteredItems = planItems.filter(item => item.region === selectedRegion);
   
@@ -89,8 +95,10 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     toast({
-      title: "Plan Item Added",
-      description: "Your annual plan item has been added successfully.",
+      title: "Plan Item Submitted",
+      description: isManager 
+        ? "Your annual plan item has been added successfully." 
+        : "Your plan item has been submitted for admin review.",
     });
     setIsDialogOpen(false);
   };
@@ -136,16 +144,25 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="region">Region</Label>
-                    <Select>
-                      <SelectTrigger data-testid="select-region">
-                        <SelectValue placeholder="Select region" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {regions.map(region => (
-                          <SelectItem key={region} value={region}>{region}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {isManager ? (
+                      <Select>
+                        <SelectTrigger data-testid="select-region">
+                          <SelectValue placeholder="Select region" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {regions.map(region => (
+                            <SelectItem key={region} value={region}>{region}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input 
+                        value={userRegion || "Northeast"} 
+                        disabled 
+                        className="bg-muted"
+                        data-testid="input-region-locked"
+                      />
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="quarter">Quarter</Label>
@@ -285,6 +302,11 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                             {statusLabels[item.status]}
                           </Badge>
                           <Badge variant="outline">{item.category}</Badge>
+                          {item.approvalStatus === "pending" && (
+                            <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                              Pending Review
+                            </Badge>
+                          )}
                         </div>
                         <h3 className="font-semibold">{item.title}</h3>
                       </div>
@@ -292,7 +314,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                         <Button size="icon" variant="ghost" onClick={() => handleView(item)} data-testid="button-view">
                           <Eye className="h-4 w-4" />
                         </Button>
-                        {isManager && (
+                        {canEditItem(item) && (
                           <Button size="icon" variant="ghost" data-testid="button-edit">
                             <Edit className="h-4 w-4" />
                           </Button>
@@ -337,6 +359,11 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                 </Badge>
                 <Badge variant="outline">{viewItem.category}</Badge>
                 <Badge variant="outline">{viewItem.quarter}</Badge>
+                {viewItem.approvalStatus === "pending" && (
+                  <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                    Pending Review
+                  </Badge>
+                )}
               </div>
 
               <div>
