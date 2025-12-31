@@ -163,6 +163,18 @@ export const outreachVisits = pgTable("outreach_visits", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const planEventDetails = pgTable("plan_event_details", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  planItemId: varchar("plan_item_id").notNull(),
+  month: text("month").notNull(),
+  location: text("location").notNull(),
+  expectedAmount: real("expected_amount").default(0),
+  actualAmount: real("actual_amount").default(0),
+  eventDate: date("event_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const employeesRelations = relations(employees, ({ many }) => ({
   timeEntries: many(timeEntries),
   expenses: many(expenses),
@@ -247,6 +259,11 @@ export const insertOutreachVisitSchema = createInsertSchema(outreachVisits).omit
   createdAt: true,
 });
 
+export const insertPlanEventDetailSchema = createInsertSchema(planEventDetails).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const formTypeEnum = z.enum([
   "vacation_leave",
   "travel_expenses",
@@ -289,3 +306,6 @@ export type OutreachContact = typeof outreachContacts.$inferSelect;
 
 export type InsertOutreachVisit = z.infer<typeof insertOutreachVisitSchema>;
 export type OutreachVisit = typeof outreachVisits.$inferSelect;
+
+export type InsertPlanEventDetail = z.infer<typeof insertPlanEventDetailSchema>;
+export type PlanEventDetail = typeof planEventDetails.$inferSelect;
