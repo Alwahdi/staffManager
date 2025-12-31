@@ -6,10 +6,11 @@ import {
   type PTORequest, type InsertPTORequest,
   type FundraisingEvent, type InsertFundraisingEvent,
   type AnnualPlanItem, type InsertAnnualPlanItem,
-  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems
+  type FormSubmission, type InsertFormSubmission,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and, asc, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -50,6 +51,13 @@ export interface IStorage {
   updateAnnualPlanItem(id: string, item: Partial<InsertAnnualPlanItem>): Promise<AnnualPlanItem | undefined>;
   deleteAnnualPlanItem(id: string): Promise<boolean>;
   initializeAnnualPlan(region: string, year: number): Promise<AnnualPlanItem[]>;
+  
+  getFormSubmissions(): Promise<FormSubmission[]>;
+  getFormSubmissionsByStatus(status: string): Promise<FormSubmission[]>;
+  getFormSubmissionsByEmployee(employeeId: string): Promise<FormSubmission[]>;
+  getFormSubmission(id: string): Promise<FormSubmission | undefined>;
+  createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission>;
+  updateFormSubmission(id: string, submission: Partial<InsertFormSubmission>): Promise<FormSubmission | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -252,6 +260,40 @@ export class DatabaseStorage implements IStorage {
       items.push(item);
     }
     return items;
+  }
+
+  async getFormSubmissions(): Promise<FormSubmission[]> {
+    return db.select().from(formSubmissions).orderBy(desc(formSubmissions.submittedAt));
+  }
+
+  async getFormSubmissionsByStatus(status: string): Promise<FormSubmission[]> {
+    return db.select().from(formSubmissions)
+      .where(eq(formSubmissions.status, status))
+      .orderBy(desc(formSubmissions.submittedAt));
+  }
+
+  async getFormSubmissionsByEmployee(employeeId: string): Promise<FormSubmission[]> {
+    return db.select().from(formSubmissions)
+      .where(eq(formSubmissions.employeeId, employeeId))
+      .orderBy(desc(formSubmissions.submittedAt));
+  }
+
+  async getFormSubmission(id: string): Promise<FormSubmission | undefined> {
+    const [submission] = await db.select().from(formSubmissions).where(eq(formSubmissions.id, id));
+    return submission;
+  }
+
+  async createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission> {
+    const [newSubmission] = await db.insert(formSubmissions).values(submission).returning();
+    return newSubmission;
+  }
+
+  async updateFormSubmission(id: string, submission: Partial<InsertFormSubmission>): Promise<FormSubmission | undefined> {
+    const [updated] = await db.update(formSubmissions)
+      .set({ ...submission, updatedAt: new Date() })
+      .where(eq(formSubmissions.id, id))
+      .returning();
+    return updated;
   }
 }
 

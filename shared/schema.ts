@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, real, date, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, real, date, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
@@ -108,6 +108,19 @@ export const annualPlanItems = pgTable("annual_plan_items", {
   sortOrder: integer("sort_order").default(0),
 });
 
+export const formSubmissions = pgTable("form_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formType: text("form_type").notNull(),
+  employeeId: varchar("employee_id"),
+  employeeName: text("employee_name").notNull(),
+  formData: jsonb("form_data").notNull(),
+  status: text("status").notNull().default("pending"),
+  decisionNote: text("decision_note"),
+  reviewedBy: varchar("reviewed_by"),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const employeesRelations = relations(employees, ({ many }) => ({
   timeEntries: many(timeEntries),
   expenses: many(expenses),
@@ -170,6 +183,21 @@ export const insertAnnualPlanItemSchema = createInsertSchema(annualPlanItems).om
   id: true,
 });
 
+export const insertFormSubmissionSchema = createInsertSchema(formSubmissions).omit({
+  id: true,
+  submittedAt: true,
+  updatedAt: true,
+});
+
+export const formTypeEnum = z.enum([
+  "vacation_leave",
+  "travel_expenses",
+  "travel_authorization",
+  "public_assistance",
+  "volunteer_application",
+  "cash_count"
+]);
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -190,3 +218,7 @@ export type FundraisingEvent = typeof fundraisingEvents.$inferSelect;
 
 export type InsertAnnualPlanItem = z.infer<typeof insertAnnualPlanItemSchema>;
 export type AnnualPlanItem = typeof annualPlanItems.$inferSelect;
+
+export type InsertFormSubmission = z.infer<typeof insertFormSubmissionSchema>;
+export type FormSubmission = typeof formSubmissions.$inferSelect;
+export type FormType = z.infer<typeof formTypeEnum>;
