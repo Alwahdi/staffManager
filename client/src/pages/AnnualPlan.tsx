@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Target, TrendingUp, CheckCircle, Calendar, Eye, Edit, Loader2 } from "lucide-react";
+import { Plus, Target, TrendingUp, CheckCircle, Calendar, Eye, Edit, Loader2, Trash2, MapPin } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,11 +21,12 @@ import {
 } from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { AnnualPlanItem } from "@shared/schema";
+import type { AnnualPlanItem, PlanEventDetail } from "@shared/schema";
 
 interface AnnualPlanProps {
   isManager?: boolean;
@@ -61,6 +62,21 @@ const EVENT_TYPES = [
   { value: "operations", label: "Operations" },
 ];
 
+const MONTHS = [
+  { key: "jan", label: "Jan", full: "January" },
+  { key: "feb", label: "Feb", full: "February" },
+  { key: "mar", label: "Mar", full: "March" },
+  { key: "apr", label: "Apr", full: "April" },
+  { key: "may", label: "May", full: "May" },
+  { key: "jun", label: "Jun", full: "June" },
+  { key: "jul", label: "Jul", full: "July" },
+  { key: "aug", label: "Aug", full: "August" },
+  { key: "sep", label: "Sep", full: "September" },
+  { key: "oct", label: "Oct", full: "October" },
+  { key: "nov", label: "Nov", full: "November" },
+  { key: "dec", label: "Dec", full: "December" },
+];
+
 export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlanProps) {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -70,6 +86,17 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [editItem, setEditItem] = useState<AnnualPlanItem | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  
+  const [selectedMonthCell, setSelectedMonthCell] = useState<{ item: AnnualPlanItem; month: string } | null>(null);
+  const [isMonthDetailDialogOpen, setIsMonthDetailDialogOpen] = useState(false);
+  const [isAddEventDialogOpen, setIsAddEventDialogOpen] = useState(false);
+  const [newEventData, setNewEventData] = useState({
+    location: "",
+    expectedAmount: "",
+    actualAmount: "",
+    eventDate: "",
+    notes: "",
+  });
 
   const [formData, setFormData] = useState({
     eventType: "",
@@ -81,6 +108,11 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
 
   const { data: planItems = [], isLoading } = useQuery<AnnualPlanItem[]>({
     queryKey: ["/api/annual-plan", selectedRegion, selectedYear],
+  });
+
+  const { data: monthDetails = [], isLoading: isLoadingDetails } = useQuery<PlanEventDetail[]>({
+    queryKey: ["/api/plan-event-details", selectedMonthCell?.item.id, selectedMonthCell?.month],
+    enabled: !!selectedMonthCell,
   });
 
   const initializeMutation = useMutation({
@@ -136,6 +168,40 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
     },
   });
 
+  const createEventDetailMutation = useMutation({
+    mutationFn: async (data: { planItemId: string; month: string; location: string; expectedAmount: number; actualAmount: number; eventDate?: string; notes?: string }) => {
+      return apiRequest("POST", "/api/plan-event-details", data);
+    },
+    onSuccess: () => {
+      if (selectedMonthCell) {
+        queryClient.invalidateQueries({ queryKey: ["/api/plan-event-details", selectedMonthCell.item.id, selectedMonthCell.month] });
+        queryClient.invalidateQueries({ queryKey: ["/api/annual-plan", selectedRegion, selectedYear] });
+      }
+      toast({ title: "Added", description: "Event detail added successfully." });
+      setIsAddEventDialogOpen(false);
+      setNewEventData({ location: "", expectedAmount: "", actualAmount: "", eventDate: "", notes: "" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add event detail.", variant: "destructive" });
+    },
+  });
+
+  const deleteEventDetailMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/plan-event-details/${id}`);
+    },
+    onSuccess: () => {
+      if (selectedMonthCell) {
+        queryClient.invalidateQueries({ queryKey: ["/api/plan-event-details", selectedMonthCell.item.id, selectedMonthCell.month] });
+        queryClient.invalidateQueries({ queryKey: ["/api/annual-plan", selectedRegion, selectedYear] });
+      }
+      toast({ title: "Deleted", description: "Event detail deleted." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete event detail.", variant: "destructive" });
+    },
+  });
+
   const canEditItem = (item: AnnualPlanItem) => {
     if (isManager) return true;
     return item.region === userRegion;
@@ -164,6 +230,10 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
     return EVENT_TYPES.find(t => t.value === value)?.label || value;
   };
 
+  const getMonthLabel = (key: string) => {
+    return MONTHS.find(m => m.key === key)?.full || key;
+  };
+
   const handleView = (item: AnnualPlanItem) => {
     setViewItem(item);
     setIsViewDialogOpen(true);
@@ -172,6 +242,11 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
   const handleEdit = (item: AnnualPlanItem) => {
     setEditItem(item);
     setIsEditDialogOpen(true);
+  };
+
+  const handleMonthClick = (item: AnnualPlanItem, month: string) => {
+    setSelectedMonthCell({ item, month });
+    setIsMonthDetailDialogOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -208,6 +283,23 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
     });
   };
 
+  const handleAddEventSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMonthCell || !newEventData.location) {
+      toast({ title: "Error", description: "Please enter a location.", variant: "destructive" });
+      return;
+    }
+    createEventDetailMutation.mutate({
+      planItemId: selectedMonthCell.item.id,
+      month: selectedMonthCell.month,
+      location: newEventData.location,
+      expectedAmount: parseFloat(newEventData.expectedAmount) || 0,
+      actualAmount: parseFloat(newEventData.actualAmount) || 0,
+      eventDate: newEventData.eventDate || undefined,
+      notes: newEventData.notes || undefined,
+    });
+  };
+
   const totalGoal = planItems.reduce((sum, item) => sum + (item.goal || 0), 0);
   const totalCollected = planItems.reduce((sum, item) => sum + getYearTotal(item), 0);
   const overallProgress = getProgress(totalCollected, totalGoal);
@@ -232,7 +324,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold mb-2">Annual Plan {selectedYear}</h1>
-          <p className="text-muted-foreground">Track fundraising goals and progress by region</p>
+          <p className="text-muted-foreground">Track fundraising goals and progress by region. Click any month cell to see event details.</p>
         </div>
         <div className="flex gap-2">
           {isManager && planItems.length === 0 && (
@@ -462,22 +554,33 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                             </Badge>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.jan || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.feb || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.mar || 0)}</TableCell>
-                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q1)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.apr || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.may || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.jun || 0)}</TableCell>
-                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q2)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.jul || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.aug || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.sep || 0)}</TableCell>
-                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q3)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.oct || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.nov || 0)}</TableCell>
-                        <TableCell className="text-right text-sm">{formatCurrency(item.dec || 0)}</TableCell>
-                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q4)}</TableCell>
+                        {MONTHS.map((month) => {
+                          const value = (item[month.key as keyof AnnualPlanItem] as number) || 0;
+                          const isQuarterEnd = ["mar", "jun", "sep", "dec"].includes(month.key);
+                          return (
+                            <TableCell 
+                              key={month.key}
+                              className={`text-right text-sm cursor-pointer hover:bg-accent/50 transition-colors ${isQuarterEnd ? "" : ""}`}
+                              onClick={() => handleMonthClick(item, month.key)}
+                              data-testid={`cell-${item.id}-${month.key}`}
+                            >
+                              <span className="underline decoration-dotted">{formatCurrency(value)}</span>
+                            </TableCell>
+                          );
+                        }).reduce((acc: JSX.Element[], cell, index) => {
+                          acc.push(cell);
+                          if ((index + 1) % 3 === 0) {
+                            const quarterNum = Math.floor(index / 3) + 1;
+                            const quarterKey = `Q${quarterNum}` as "Q1" | "Q2" | "Q3" | "Q4";
+                            const quarterTotal = getQuarterTotal(item, quarterKey);
+                            acc.push(
+                              <TableCell key={`q${quarterNum}`} className="text-right text-sm font-medium bg-muted/30">
+                                {formatCurrency(quarterTotal)}
+                              </TableCell>
+                            );
+                          }
+                          return acc;
+                        }, [])}
                         <TableCell className="text-right text-sm font-bold bg-primary/5">{formatCurrency(yearTotal)}</TableCell>
                         <TableCell className="text-right text-sm font-medium">{formatCurrency(goal)}</TableCell>
                         <TableCell className="min-w-[120px]">
@@ -513,22 +616,25 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                   })}
                   <TableRow className="bg-muted/50 font-bold">
                     <TableCell className="sticky left-0 bg-muted/50 z-10">Total</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.jan || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.feb || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.mar || 0), 0))}</TableCell>
-                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q1"), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.apr || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.may || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.jun || 0), 0))}</TableCell>
-                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q2"), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.jul || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.aug || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.sep || 0), 0))}</TableCell>
-                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q3"), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.oct || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.nov || 0), 0))}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.dec || 0), 0))}</TableCell>
-                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q4"), 0))}</TableCell>
+                    {MONTHS.map((month) => {
+                      const total = planItems.reduce((s, i) => s + ((i[month.key as keyof AnnualPlanItem] as number) || 0), 0);
+                      return (
+                        <TableCell key={month.key} className="text-right">{formatCurrency(total)}</TableCell>
+                      );
+                    }).reduce((acc: JSX.Element[], cell, index) => {
+                      acc.push(cell);
+                      if ((index + 1) % 3 === 0) {
+                        const quarterNum = Math.floor(index / 3) + 1;
+                        const quarterKey = `Q${quarterNum}` as "Q1" | "Q2" | "Q3" | "Q4";
+                        const quarterTotal = planItems.reduce((s, i) => s + getQuarterTotal(i, quarterKey), 0);
+                        acc.push(
+                          <TableCell key={`total-q${quarterNum}`} className="text-right bg-muted">
+                            {formatCurrency(quarterTotal)}
+                          </TableCell>
+                        );
+                      }
+                      return acc;
+                    }, [])}
                     <TableCell className="text-right bg-primary/10">{formatCurrency(totalCollected)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(totalGoal)}</TableCell>
                     <TableCell>
@@ -545,6 +651,156 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={isMonthDetailDialogOpen} onOpenChange={setIsMonthDetailDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              {selectedMonthCell && (
+                <>
+                  {getEventTypeLabel(selectedMonthCell.item.eventType)} - {getMonthLabel(selectedMonthCell.month)} Events
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedMonthCell && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-muted-foreground">
+                  Monthly Total: <span className="font-semibold text-foreground">
+                    ${((selectedMonthCell.item[selectedMonthCell.month as keyof AnnualPlanItem] as number) || 0).toLocaleString()}
+                  </span>
+                </div>
+                <Button size="sm" onClick={() => setIsAddEventDialogOpen(true)} data-testid="button-add-event">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Event
+                </Button>
+              </div>
+
+              {isLoadingDetails ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : monthDetails.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <MapPin className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p>No events added for this month yet.</p>
+                  <p className="text-sm">Click "Add Event" to add locations and details.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Location</TableHead>
+                      <TableHead className="text-right">Expected</TableHead>
+                      <TableHead className="text-right">Actual</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Notes</TableHead>
+                      <TableHead></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {monthDetails.map((detail) => (
+                      <TableRow key={detail.id} data-testid={`row-detail-${detail.id}`}>
+                        <TableCell className="font-medium">{detail.location}</TableCell>
+                        <TableCell className="text-right">${(detail.expectedAmount || 0).toLocaleString()}</TableCell>
+                        <TableCell className="text-right">${(detail.actualAmount || 0).toLocaleString()}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {detail.eventDate ? new Date(detail.eventDate).toLocaleDateString() : "-"}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground max-w-[150px] truncate">
+                          {detail.notes || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            onClick={() => deleteEventDetailMutation.mutate(detail.id)}
+                            disabled={deleteEventDetailMutation.isPending}
+                            data-testid={`button-delete-detail-${detail.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAddEventDialogOpen} onOpenChange={setIsAddEventDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Event Detail</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAddEventSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="location">Location / Masjid</Label>
+              <Input 
+                id="location"
+                value={newEventData.location}
+                onChange={(e) => setNewEventData({ ...newEventData, location: e.target.value })}
+                placeholder="e.g., Islamic Center of Detroit"
+                data-testid="input-location"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="expectedAmount">Expected Amount ($)</Label>
+                <Input 
+                  type="number"
+                  id="expectedAmount"
+                  value={newEventData.expectedAmount}
+                  onChange={(e) => setNewEventData({ ...newEventData, expectedAmount: e.target.value })}
+                  placeholder="0"
+                  data-testid="input-expected-amount"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="actualAmount">Actual Amount ($)</Label>
+                <Input 
+                  type="number"
+                  id="actualAmount"
+                  value={newEventData.actualAmount}
+                  onChange={(e) => setNewEventData({ ...newEventData, actualAmount: e.target.value })}
+                  placeholder="0"
+                  data-testid="input-actual-amount"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="eventDate">Event Date (optional)</Label>
+              <Input 
+                type="date"
+                id="eventDate"
+                value={newEventData.eventDate}
+                onChange={(e) => setNewEventData({ ...newEventData, eventDate: e.target.value })}
+                data-testid="input-event-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="notes">Notes (optional)</Label>
+              <Textarea 
+                id="notes"
+                value={newEventData.notes}
+                onChange={(e) => setNewEventData({ ...newEventData, notes: e.target.value })}
+                placeholder="Any additional details..."
+                rows={3}
+                data-testid="input-notes"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={createEventDetailMutation.isPending} data-testid="button-save-event">
+              {createEventDetailMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Add Event
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="max-w-2xl">
@@ -577,11 +833,11 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               <div className="border rounded-md p-4">
                 <h4 className="font-semibold mb-3">Monthly Breakdown</h4>
                 <div className="grid grid-cols-4 gap-3 text-sm">
-                  {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, i) => {
-                    const key = month.toLowerCase() as keyof AnnualPlanItem;
+                  {MONTHS.map((month) => {
+                    const key = month.key as keyof AnnualPlanItem;
                     return (
-                      <div key={month} className="text-center p-2 bg-muted/30 rounded">
-                        <p className="text-muted-foreground text-xs">{month}</p>
+                      <div key={month.key} className="text-center p-2 bg-muted/30 rounded">
+                        <p className="text-muted-foreground text-xs">{month.label}</p>
                         <p className="font-semibold">${((viewItem[key] as number) || 0).toLocaleString()}</p>
                       </div>
                     );
@@ -618,29 +874,16 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               <div className="border rounded-md p-4">
                 <h4 className="font-semibold mb-3">Monthly Values ($)</h4>
                 <div className="grid grid-cols-4 gap-3">
-                  {[
-                    { key: "jan", label: "Jan" },
-                    { key: "feb", label: "Feb" },
-                    { key: "mar", label: "Mar" },
-                    { key: "apr", label: "Apr" },
-                    { key: "may", label: "May" },
-                    { key: "jun", label: "Jun" },
-                    { key: "jul", label: "Jul" },
-                    { key: "aug", label: "Aug" },
-                    { key: "sep", label: "Sep" },
-                    { key: "oct", label: "Oct" },
-                    { key: "nov", label: "Nov" },
-                    { key: "dec", label: "Dec" },
-                  ].map(({ key, label }) => (
-                    <div key={key} className="space-y-1">
-                      <Label htmlFor={key} className="text-xs">{label}</Label>
+                  {MONTHS.map((month) => (
+                    <div key={month.key} className="space-y-1">
+                      <Label htmlFor={month.key} className="text-xs">{month.label}</Label>
                       <Input
                         type="number"
-                        id={key}
-                        name={key}
-                        defaultValue={(editItem[key as keyof AnnualPlanItem] as number) || 0}
+                        id={month.key}
+                        name={month.key}
+                        defaultValue={(editItem[month.key as keyof AnnualPlanItem] as number) || 0}
                         className="text-sm"
-                        data-testid={`input-${key}`}
+                        data-testid={`input-${month.key}`}
                       />
                     </div>
                   ))}
