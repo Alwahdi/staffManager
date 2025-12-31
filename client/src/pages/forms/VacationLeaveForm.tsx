@@ -82,8 +82,17 @@ export default function VacationLeaveForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="datesRequested">Dates and/or Time off requested</Label>
-              <Input id="datesRequested" placeholder="e.g., January 15-20, 2026" required data-testid="input-dates" />
+              <Label>Dates and/or Time off requested</Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="dateFrom" className="text-sm text-muted-foreground">From</Label>
+                  <Input id="dateFrom" type="date" required data-testid="input-date-from" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="dateTo" className="text-sm text-muted-foreground">To</Label>
+                  <Input id="dateTo" type="date" required data-testid="input-date-to" />
+                </div>
+              </div>
             </div>
 
             <div className="space-y-4">
