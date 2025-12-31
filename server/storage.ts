@@ -62,6 +62,7 @@ export interface IStorage {
   createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission>;
   updateFormSubmission(id: string, submission: Partial<InsertFormSubmission>): Promise<FormSubmission | undefined>;
   
+  getAllMasjidOutreach(): Promise<MasjidOutreach[]>;
   getMasjidOutreachByRegion(region: string): Promise<MasjidOutreach[]>;
   getMasjidOutreach(id: string): Promise<MasjidOutreach | undefined>;
   createMasjidOutreach(entry: InsertMasjidOutreach): Promise<MasjidOutreach>;
@@ -313,6 +314,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(formSubmissions.id, id))
       .returning();
     return updated;
+  }
+
+  async getAllMasjidOutreach(): Promise<MasjidOutreach[]> {
+    return db.select().from(masjidOutreach).orderBy(asc(masjidOutreach.name));
   }
 
   async getMasjidOutreachByRegion(region: string): Promise<MasjidOutreach[]> {

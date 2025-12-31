@@ -522,6 +522,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Masjid Outreach routes
+  app.get("/api/masjid-outreach", requireAuth, async (req, res) => {
+    try {
+      const entries = await storage.getAllMasjidOutreach();
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching all masjid outreach:", error);
+      res.status(500).json({ error: "Failed to fetch masjid outreach data" });
+    }
+  });
+
   app.get("/api/masjid-outreach/region/:region", requireAuth, async (req, res) => {
     try {
       const entries = await storage.getMasjidOutreachByRegion(req.params.region);

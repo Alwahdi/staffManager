@@ -1,29 +1,25 @@
-import { useState } from "react";
-import { StatsCard } from "@/components/StatsCard";
-import { DashboardFilters } from "@/components/DashboardFilters";
-import { TimeEntryCard } from "@/components/TimeEntryCard";
-import { ExpenseCard } from "@/components/ExpenseCard";
-import { PTOCard } from "@/components/PTOCard";
-import { Clock, DollarSign, Calendar, CheckSquare, Heart, Users, FileCheck, AlertCircle, MapPin, Eye, Loader2 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
-import type { TimeEntry, Expense, PTORequest, FundraisingEvent, Employee } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { 
+  Users, Clock, DollarSign, Calendar, Target, MapPin, 
+  TrendingUp, Activity, FileText, Building2, Loader2,
+  CheckCircle, XCircle, AlertCircle, ArrowUpRight, ExternalLink
+} from "lucide-react";
+import { formatDistanceToNow, subDays, isAfter } from "date-fns";
+import type { TimeEntry, Expense, PTORequest, FundraisingEvent, Employee, FormSubmission, MasjidOutreach } from "@shared/schema";
 
 interface DashboardProps {
-  userRole?: "employee" | "manager";
+  isManager?: boolean;
+  userRegion?: string;
 }
 
-const regions = ["All Regions", "Northeast", "Southwest", "West", "Southeast", "Midwest"] as const;
+const regions = ["Northeast", "Southwest", "West", "Southeast", "Midwest"] as const;
 
 const regionColors: Record<string, string> = {
   Northeast: "bg-blue-500",
@@ -33,26 +29,10 @@ const regionColors: Record<string, string> = {
   Midwest: "bg-red-500",
 };
 
-type PendingItemType = "Time Entry" | "Expense" | "PTO Request" | "Fundraising Event";
-
-interface PendingItem {
-  id: string;
-  type: PendingItemType;
-  title: string;
-  submittedBy: string;
-  region: string;
-  date: string;
-  status: string;
-  details?: Record<string, unknown>;
-}
-
-export default function Dashboard({ userRole = "employee" }: DashboardProps) {
-  const { toast } = useToast();
-  const isManager = userRole === "manager";
-  const [selectedRegion, setSelectedRegion] = useState<string>("All Regions");
-  const [selectedItem, setSelectedItem] = useState<PendingItem | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [actionNotes, setActionNotes] = useState("");
+export default function Dashboard({ isManager = false, userRegion }: DashboardProps) {
+  const { data: employees = [], isLoading: loadingEmployees } = useQuery<Employee[]>({
+    queryKey: ["/api/employees"],
+  });
 
   const { data: timeEntries = [], isLoading: loadingTime } = useQuery<TimeEntry[]>({
     queryKey: ["/api/time-entries"],
@@ -66,134 +46,170 @@ export default function Dashboard({ userRole = "employee" }: DashboardProps) {
     queryKey: ["/api/pto-requests"],
   });
 
-  const { data: fundraisingEvents = [], isLoading: loadingEvents } = useQuery<FundraisingEvent[]>({
+  const { data: fundraisingEvents = [], isLoading: loadingFundraising } = useQuery<FundraisingEvent[]>({
     queryKey: ["/api/fundraising-events"],
   });
 
-  const { data: employees = [] } = useQuery<Employee[]>({
-    queryKey: ["/api/employees"],
+  const { data: formSubmissions = [], isLoading: loadingForms } = useQuery<FormSubmission[]>({
+    queryKey: ["/api/form-submissions"],
   });
 
-  const getEmployeeName = (employeeId: string | null | undefined) => {
-    if (!employeeId) return "Unknown";
-    const emp = employees.find(e => e.id === employeeId);
-    return emp?.name || "Unknown";
+  const { data: masjidOutreach = [], isLoading: loadingOutreach } = useQuery<MasjidOutreach[]>({
+    queryKey: ["/api/masjid-outreach"],
+  });
+
+  const isLoading = loadingEmployees || loadingTime || loadingExpenses || loadingPTO || loadingFundraising || loadingForms || loadingOutreach;
+
+  const totalEmployees = employees.length;
+  const totalHoursLogged = timeEntries.reduce((sum, e) => sum + e.hours, 0);
+  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const activePTORequests = ptoRequests.filter(p => p.status === "approved").length;
+  const pendingApprovals = timeEntries.filter(t => t.status === "pending").length +
+                          expenses.filter(e => e.status === "pending").length +
+                          ptoRequests.filter(p => p.status === "pending").length;
+  
+  const fundraisingGoal = fundraisingEvents.reduce((sum, e) => sum + (e.goal || 0), 0);
+  const fundraisingCollected = fundraisingEvents.reduce((sum, e) => sum + (e.collected || 0), 0);
+  const fundraisingProgress = fundraisingGoal > 0 ? (fundraisingCollected / fundraisingGoal) * 100 : 0;
+
+  const sevenDaysAgo = subDays(new Date(), 7);
+  const recentTimeEntries = timeEntries.filter(t => isAfter(new Date(t.date), sevenDaysAgo));
+  const recentExpenses = expenses.filter(e => isAfter(new Date(e.date), sevenDaysAgo));
+
+  const getRegionStats = (region: string) => {
+    const regionEmployees = employees.filter(e => e.region === region);
+    const employeeIds = regionEmployees.map(e => e.id);
+    
+    const regionTimeEntries = timeEntries.filter(t => employeeIds.includes(t.employeeId));
+    const regionExpenses = expenses.filter(e => employeeIds.includes(e.employeeId));
+    const regionPTO = ptoRequests.filter(p => employeeIds.includes(p.employeeId));
+    const regionOutreach = masjidOutreach.filter(m => m.region === region);
+
+    return {
+      employees: regionEmployees.length,
+      hoursLogged: regionTimeEntries.reduce((sum, t) => sum + t.hours, 0),
+      expensesTotal: regionExpenses.reduce((sum, e) => sum + e.amount, 0),
+      ptoActive: regionPTO.filter(p => p.status === "approved").length,
+      pendingApprovals: regionTimeEntries.filter(t => t.status === "pending").length +
+                       regionExpenses.filter(e => e.status === "pending").length +
+                       regionPTO.filter(p => p.status === "pending").length,
+      outreachCount: regionOutreach.length,
+    };
   };
 
-  const getEmployeeRegion = (employeeId: string | null | undefined) => {
-    if (!employeeId) return "Unknown";
-    const emp = employees.find(e => e.id === employeeId);
-    return emp?.region || "Unknown";
-  };
+  const getActivityFeed = () => {
+    const activities: Array<{
+      id: string;
+      type: "time" | "expense" | "pto" | "fundraising" | "form" | "outreach";
+      title: string;
+      description: string;
+      status: string;
+      region: string;
+      timestamp: Date;
+      employeeName?: string;
+    }> = [];
 
-  const pendingTimeEntries = timeEntries.filter(t => t.status === "pending");
-  const pendingExpenses = expenses.filter(e => e.status === "pending");
-  const pendingPTO = ptoRequests.filter(p => p.status === "pending");
-  const pendingEvents = fundraisingEvents.filter(f => f.status === "pending");
-
-  const allPendingItems: PendingItem[] = [
-    ...pendingTimeEntries.map(t => ({
-      id: t.id,
-      type: "Time Entry" as PendingItemType,
-      title: `${t.hours} hours - ${t.project || "Work"}`,
-      submittedBy: getEmployeeName(t.employeeId),
-      region: getEmployeeRegion(t.employeeId),
-      date: t.date ? format(new Date(t.date), "MMM dd") : "N/A",
-      status: t.status || "pending",
-      details: { hours: t.hours, description: t.description, location: t.location },
-    })),
-    ...pendingExpenses.map(e => ({
-      id: e.id,
-      type: "Expense" as PendingItemType,
-      title: `$${e.amount?.toFixed(2)} - ${e.description || "Expense"}`,
-      submittedBy: getEmployeeName(e.employeeId),
-      region: getEmployeeRegion(e.employeeId),
-      date: e.date ? format(new Date(e.date), "MMM dd") : "N/A",
-      status: e.status || "pending",
-      details: { amount: e.amount, description: e.description, category: e.category },
-    })),
-    ...pendingPTO.map(p => ({
-      id: p.id,
-      type: "PTO Request" as PendingItemType,
-      title: `${p.leaveType} - ${p.startDate ? format(new Date(p.startDate), "MMM dd") : "N/A"} to ${p.endDate ? format(new Date(p.endDate), "MMM dd") : "N/A"}`,
-      submittedBy: getEmployeeName(p.employeeId),
-      region: getEmployeeRegion(p.employeeId),
-      date: p.startDate ? format(new Date(p.startDate), "MMM dd") : "N/A",
-      status: p.status || "pending",
-      details: { leaveType: p.leaveType, reason: p.reason },
-    })),
-    ...pendingEvents.map(f => ({
-      id: f.id,
-      type: "Fundraising Event" as PendingItemType,
-      title: f.type || "Event",
-      submittedBy: f.submittedBy || "Unknown",
-      region: "All",
-      date: f.date ? format(new Date(f.date), "MMM dd") : "N/A",
-      status: f.status || "pending",
-      details: { venue: f.venue, goal: f.goal, speaker: f.speaker },
-    })),
-  ];
-
-  const filteredPendingItems = selectedRegion === "All Regions"
-    ? allPendingItems
-    : allPendingItems.filter(item => item.region === selectedRegion || item.region === "All");
-
-  const getRegionCounts = () => {
-    const counts: Record<string, number> = {};
-    regions.slice(1).forEach(region => {
-      counts[region] = allPendingItems.filter(item => item.region === region).length;
+    timeEntries.slice(0, 20).forEach(entry => {
+      const emp = employees.find(e => e.id === entry.employeeId);
+      activities.push({
+        id: `time-${entry.id}`,
+        type: "time",
+        title: "Time Entry",
+        description: `${entry.hours}h at ${entry.location}`,
+        status: entry.status,
+        region: emp?.region || "Unknown",
+        timestamp: new Date(entry.createdAt || entry.date),
+        employeeName: emp?.name,
+      });
     });
-    return counts;
+
+    expenses.slice(0, 20).forEach(expense => {
+      const emp = employees.find(e => e.id === expense.employeeId);
+      activities.push({
+        id: `expense-${expense.id}`,
+        type: "expense",
+        title: "Expense Report",
+        description: `$${expense.amount.toFixed(2)} - ${expense.description}`,
+        status: expense.status,
+        region: emp?.region || "Unknown",
+        timestamp: new Date(expense.createdAt || expense.date),
+        employeeName: emp?.name,
+      });
+    });
+
+    ptoRequests.slice(0, 20).forEach(pto => {
+      const emp = employees.find(e => e.id === pto.employeeId);
+      activities.push({
+        id: `pto-${pto.id}`,
+        type: "pto",
+        title: "PTO Request",
+        description: `${pto.leaveType} - ${pto.duration} day(s)`,
+        status: pto.status,
+        region: emp?.region || "Unknown",
+        timestamp: new Date(pto.createdAt || pto.startDate),
+        employeeName: emp?.name,
+      });
+    });
+
+    fundraisingEvents.slice(0, 10).forEach(event => {
+      activities.push({
+        id: `fund-${event.id}`,
+        type: "fundraising",
+        title: "Fundraising Event",
+        description: `${event.type} - Goal: $${event.goal?.toLocaleString()}`,
+        status: event.status,
+        region: "Organization",
+        timestamp: new Date(event.createdAt || event.date),
+      });
+    });
+
+    formSubmissions.slice(0, 10).forEach(form => {
+      activities.push({
+        id: `form-${form.id}`,
+        type: "form",
+        title: "Form Submission",
+        description: `${form.formType} by ${form.employeeName}`,
+        status: form.status,
+        region: "Organization",
+        timestamp: new Date(form.submittedAt || new Date()),
+        employeeName: form.employeeName,
+      });
+    });
+
+    masjidOutreach.slice(0, 10).forEach(outreach => {
+      activities.push({
+        id: `outreach-${outreach.id}`,
+        type: "outreach",
+        title: "Masjid Outreach",
+        description: `${outreach.name} - ${outreach.city || outreach.region}`,
+        status: "active",
+        region: outreach.region,
+        timestamp: new Date(outreach.createdAt || new Date()),
+      });
+    });
+
+    return activities.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, 30);
   };
 
-  const regionCounts = getRegionCounts();
+  const activityFeed = getActivityFeed();
 
-  const approveMutation = useMutation({
-    mutationFn: async ({ item, status }: { item: PendingItem; status: string }) => {
-      let endpoint = "";
-      if (item.type === "Time Entry") endpoint = `/api/time-entries/${item.id}`;
-      else if (item.type === "Expense") endpoint = `/api/expenses/${item.id}`;
-      else if (item.type === "PTO Request") endpoint = `/api/pto-requests/${item.id}`;
-      else if (item.type === "Fundraising Event") endpoint = `/api/fundraising-events/${item.id}`;
-      return apiRequest("PATCH", endpoint, { status });
-    },
-    onSuccess: (_, { status }) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/pto-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/fundraising-events"] });
-      toast({
-        title: status === "approved" ? "Approved" : "Rejected",
-        description: `Item has been ${status}.`,
-        variant: status === "approved" ? "default" : "destructive",
-      });
-      setDialogOpen(false);
-      setActionNotes("");
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to update item. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleItemClick = (item: PendingItem) => {
-    setSelectedItem(item);
-    setDialogOpen(true);
+  const getStatusIcon = (status: string) => {
+    if (status === "approved") return <CheckCircle className="h-4 w-4 text-green-500" />;
+    if (status === "rejected") return <XCircle className="h-4 w-4 text-red-500" />;
+    return <AlertCircle className="h-4 w-4 text-yellow-500" />;
   };
 
-  const handleAction = (action: "approved" | "rejected") => {
-    if (selectedItem) {
-      approveMutation.mutate({ item: selectedItem, status: action });
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case "time": return <Clock className="h-4 w-4" />;
+      case "expense": return <DollarSign className="h-4 w-4" />;
+      case "pto": return <Calendar className="h-4 w-4" />;
+      case "fundraising": return <Target className="h-4 w-4" />;
+      case "form": return <FileText className="h-4 w-4" />;
+      case "outreach": return <Building2 className="h-4 w-4" />;
+      default: return <Activity className="h-4 w-4" />;
     }
   };
-
-  const isLoading = loadingTime || loadingExpenses || loadingPTO || loadingEvents;
-
-  const activeEventsCount = fundraisingEvents.filter(f => f.status === "approved" && (f.collected || 0) < (f.goal || 0)).length;
-  const completedEventsCount = fundraisingEvents.filter(f => (f.collected || 0) >= (f.goal || 0)).length;
 
   if (isLoading) {
     return (
@@ -206,301 +222,378 @@ export default function Dashboard({ userRole = "employee" }: DashboardProps) {
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold mb-2">Dashboard</h1>
-        <p className="text-muted-foreground">
-          {isManager ? "Admin overview - Review pending items from your team" : "Welcome back! Here's your activity overview."}
-        </p>
+        <h1 className="text-2xl md:text-3xl font-bold mb-2">Admin Portal</h1>
+        <p className="text-muted-foreground">Complete overview of all employee activities across all regions</p>
       </div>
 
-      {isManager ? (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatsCard 
-              title="Pending Events" 
-              value={pendingEvents.length.toString()} 
-              icon={Heart} 
-              description="Awaiting your review" 
-            />
-            <StatsCard 
-              title="Active Events" 
-              value={activeEventsCount.toString()} 
-              icon={CheckSquare} 
-              description="Currently in progress" 
-            />
-            <StatsCard 
-              title="Pending Approvals" 
-              value={allPendingItems.length.toString()} 
-              icon={FileCheck} 
-              description="Time entries, expenses & events" 
-            />
-            <StatsCard 
-              title="Total Employees" 
-              value={employees.length.toString()} 
-              icon={Users} 
-              description="Active team members" 
-            />
-          </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <Card data-testid="card-total-employees">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-primary/10 rounded-md">
+                <Users className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Employees</p>
+                <p className="text-xl font-bold">{totalEmployees}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <CardTitle className="flex items-center gap-2">
-                    <AlertCircle className="h-5 w-5 text-chart-4" />
-                    Pending Items from Employees
-                  </CardTitle>
-                  <Select value={selectedRegion} onValueChange={setSelectedRegion}>
-                    <SelectTrigger className="w-40" data-testid="select-region-filter">
-                      <MapPin className="h-4 w-4 mr-1" />
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {regions.map((region) => (
-                        <SelectItem key={region} value={region}>
-                          {region === "All Regions" ? region : `${region} (${regionCounts[region] || 0})`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+        <Card data-testid="card-total-hours">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-chart-2/10 rounded-md">
+                <Clock className="h-5 w-5 text-chart-2" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Hours Logged</p>
+                <p className="text-xl font-bold">{totalHoursLogged.toFixed(0)}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-total-expenses">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-orange-500/10 rounded-md">
+                <DollarSign className="h-5 w-5 text-orange-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Expenses</p>
+                <p className="text-xl font-bold">${(totalExpenses/1000).toFixed(1)}k</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-active-pto">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-purple-500/10 rounded-md">
+                <Calendar className="h-5 w-5 text-purple-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Active PTO</p>
+                <p className="text-xl font-bold">{activePTORequests}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Link href="/approvals">
+          <Card className="hover-elevate cursor-pointer" data-testid="card-pending-approvals">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-yellow-500/10 rounded-md">
+                  <AlertCircle className="h-5 w-5 text-yellow-500" />
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3 max-h-96 overflow-y-auto">
-                  {filteredPendingItems.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No pending items</p>
-                  ) : (
-                    filteredPendingItems.map((item, index) => (
+                <div className="flex-1">
+                  <p className="text-xs text-muted-foreground">Pending</p>
+                  <p className="text-xl font-bold">{pendingApprovals}</p>
+                </div>
+                {pendingApprovals > 0 && <ExternalLink className="h-4 w-4 text-muted-foreground" />}
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Card data-testid="card-outreach">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-teal-500/10 rounded-md">
+                <Building2 className="h-5 w-5 text-teal-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Outreach</p>
+                <p className="text-xl font-bold">{masjidOutreach.length}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card data-testid="card-fundraising-progress">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Target className="h-5 w-5 text-primary" />
+            Fundraising Progress
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-2xl font-bold">${fundraisingCollected.toLocaleString()}</span>
+              <span className="text-muted-foreground">of ${fundraisingGoal.toLocaleString()} goal</span>
+            </div>
+            <Progress value={fundraisingProgress} className="h-3" />
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>{fundraisingProgress.toFixed(1)}% complete</span>
+              <span>{fundraisingEvents.length} events</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2" data-testid="card-regional-breakdown">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <MapPin className="h-5 w-5 text-primary" />
+              Regional Activity Overview
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {regions.map(region => {
+                const stats = getRegionStats(region);
+                return (
+                  <div key={region} className="p-3 bg-muted/50 rounded-md" data-testid={`region-stats-${region.toLowerCase()}`}>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className={`h-3 w-3 rounded-full ${regionColors[region]}`}></div>
+                        <span className="font-semibold">{region}</span>
+                        <Badge variant="outline" className="text-xs">{stats.employees} employees</Badge>
+                      </div>
+                      {stats.pendingApprovals > 0 && (
+                        <Badge className="bg-yellow-500 text-white">{stats.pendingApprovals} pending</Badge>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-4 text-sm">
+                      <div>
+                        <p className="text-muted-foreground text-xs">Hours</p>
+                        <p className="font-semibold">{stats.hoursLogged.toFixed(0)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground text-xs">Expenses</p>
+                        <p className="font-semibold">${stats.expensesTotal.toLocaleString()}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground text-xs">Active PTO</p>
+                        <p className="font-semibold">{stats.ptoActive}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground text-xs">Outreach</p>
+                        <p className="font-semibold">{stats.outreachCount}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-activity-feed">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Activity className="h-5 w-5 text-primary" />
+              Recent Activity
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ScrollArea className="h-[400px]">
+              <div className="space-y-1 p-4">
+                {activityFeed.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">No recent activity</p>
+                ) : (
+                  activityFeed.map(activity => (
+                    <div 
+                      key={activity.id} 
+                      className="flex items-start gap-3 p-2 rounded-md hover-elevate"
+                      data-testid={`activity-item-${activity.id}`}
+                    >
+                      <div className="p-1.5 bg-muted rounded-md mt-0.5">
+                        {getActivityIcon(activity.type)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-sm">{activity.title}</span>
+                          {getStatusIcon(activity.status)}
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">{activity.description}</p>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                          {activity.employeeName && (
+                            <span>{activity.employeeName}</span>
+                          )}
+                          <span>{formatDistanceToNow(activity.timestamp, { addSuffix: true })}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card data-testid="card-employee-activities">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Users className="h-5 w-5 text-primary" />
+            Employee Activity Summary
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="all" className="w-full">
+            <TabsList className="mb-4 flex-wrap">
+              <TabsTrigger value="all" data-testid="tab-all-employees">All Employees</TabsTrigger>
+              {regions.map(region => (
+                <TabsTrigger key={region} value={region} data-testid={`tab-region-${region.toLowerCase()}`}>
+                  {region}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            <TabsContent value="all">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {employees.slice(0, 12).map(employee => {
+                  const empTimeEntries = timeEntries.filter(t => t.employeeId === employee.id);
+                  const empExpenses = expenses.filter(e => e.employeeId === employee.id);
+                  const empPTO = ptoRequests.filter(p => p.employeeId === employee.id);
+                  const totalHours = empTimeEntries.reduce((sum, t) => sum + t.hours, 0);
+                  const totalExpense = empExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+                  return (
+                    <div 
+                      key={employee.id} 
+                      className="p-3 bg-muted/50 rounded-md"
+                      data-testid={`employee-card-${employee.id}`}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className={`h-2 w-2 rounded-full ${regionColors[employee.region]}`}></div>
+                        <span className="font-semibold text-sm">{employee.name}</span>
+                        <Badge variant="outline" className="text-xs ml-auto">{employee.region}</Badge>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <p className="text-muted-foreground">Hours</p>
+                          <p className="font-semibold">{totalHours.toFixed(0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Expenses</p>
+                          <p className="font-semibold">${totalExpense.toFixed(0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">PTO</p>
+                          <p className="font-semibold">{empPTO.length}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </TabsContent>
+
+            {regions.map(region => (
+              <TabsContent key={region} value={region}>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {employees.filter(e => e.region === region).map(employee => {
+                    const empTimeEntries = timeEntries.filter(t => t.employeeId === employee.id);
+                    const empExpenses = expenses.filter(e => e.employeeId === employee.id);
+                    const empPTO = ptoRequests.filter(p => p.employeeId === employee.id);
+                    const totalHours = empTimeEntries.reduce((sum, t) => sum + t.hours, 0);
+                    const totalExpense = empExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+                    return (
                       <div 
-                        key={`${item.type}-${item.id}`} 
-                        className="flex items-center justify-between p-3 bg-muted rounded-md hover-elevate cursor-pointer transition-all" 
-                        data-testid={`pending-item-${index}`}
-                        onClick={() => handleItemClick(item)}
+                        key={employee.id} 
+                        className="p-3 bg-muted/50 rounded-md"
+                        data-testid={`employee-card-${employee.id}`}
                       >
-                        <div className="space-y-1 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <Badge variant="outline" className="text-xs">{item.type}</Badge>
-                            <span className="font-medium text-sm truncate max-w-xs">{item.title}</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                            <span>Submitted by {item.submittedBy}</span>
-                            <span>-</span>
-                            <div className="flex items-center gap-1">
-                              <div className={`h-2 w-2 rounded-full ${regionColors[item.region] || "bg-gray-500"}`}></div>
-                              <span className="font-medium">{item.region}</span>
-                            </div>
-                            <span>-</span>
-                            <span>{item.date}</span>
-                          </div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="font-semibold text-sm">{employee.name}</span>
+                          <Badge variant="outline" className="text-xs ml-auto">{employee.position}</Badge>
                         </div>
-                        <div className="flex items-center gap-2 ml-2">
-                          <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); handleItemClick(item); }} data-testid={`button-view-item-${index}`}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Badge className="bg-chart-4 text-white">Pending</Badge>
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">Hours</p>
+                            <p className="font-semibold">{totalHours.toFixed(0)}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Expenses</p>
+                            <p className="font-semibold">${totalExpense.toFixed(0)}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">PTO Requests</p>
+                            <p className="font-semibold">{empPTO.length}</p>
+                          </div>
                         </div>
                       </div>
-                    ))
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Heart className="h-5 w-5 text-primary" />
-                  Status Overview
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3 bg-muted rounded-md">
-                    <div className="flex items-center gap-2">
-                      <div className="h-3 w-3 rounded-full bg-chart-4"></div>
-                      <span>Pending Review</span>
-                    </div>
-                    <span className="font-bold text-lg">{allPendingItems.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-3 bg-muted rounded-md">
-                    <div className="flex items-center gap-2">
-                      <div className="h-3 w-3 rounded-full bg-primary"></div>
-                      <span>Active Events</span>
-                    </div>
-                    <span className="font-bold text-lg">{activeEventsCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-3 bg-muted rounded-md">
-                    <div className="flex items-center gap-2">
-                      <div className="h-3 w-3 rounded-full bg-chart-2"></div>
-                      <span>Completed Events</span>
-                    </div>
-                    <span className="font-bold text-lg">{completedEventsCount}</span>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t">
-                  <h4 className="text-sm font-semibold mb-3">Pending by Region</h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    {Object.entries(regionCounts).map(([region, count]) => (
-                      <div key={region} className="flex items-center justify-between p-2 bg-muted rounded-md text-sm">
-                        <div className="flex items-center gap-2">
-                          <div className={`h-2 w-2 rounded-full ${regionColors[region]}`}></div>
-                          <span>{region}</span>
-                        </div>
-                        <span className="font-bold">{count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Review Item</DialogTitle>
-              </DialogHeader>
-              {selectedItem && (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">{selectedItem.type}</Badge>
-                    <Badge className="bg-chart-4 text-white">Pending</Badge>
-                  </div>
-                  <div>
-                    <p className="font-semibold">{selectedItem.title}</p>
-                    <p className="text-sm text-muted-foreground">Submitted by {selectedItem.submittedBy} on {selectedItem.date}</p>
-                  </div>
-                  {selectedItem.details && (
-                    <div className="bg-muted p-3 rounded-md space-y-1 text-sm">
-                      {Object.entries(selectedItem.details)
-                        .filter(([_, value]) => value !== null && value !== undefined && value !== "")
-                        .map(([key, value]) => (
-                          <div key={key} className="flex justify-between">
-                            <span className="text-muted-foreground capitalize">{key.replace(/_/g, " ")}:</span>
-                            <span className="font-medium">
-                              {typeof value === "number" && key.includes("amount") ? `$${(value as number).toFixed(2)}` : String(value)}
-                            </span>
-                          </div>
-                        ))}
+                    );
+                  })}
+                  {employees.filter(e => e.region === region).length === 0 && (
+                    <div className="col-span-3 text-center py-8 text-muted-foreground">
+                      No employees in this region
                     </div>
                   )}
-                  <div className="space-y-2">
-                    <Label htmlFor="notes">Notes (optional)</Label>
-                    <Textarea 
-                      id="notes" 
-                      value={actionNotes} 
-                      onChange={(e) => setActionNotes(e.target.value)} 
-                      placeholder="Add any notes for this decision..."
-                    />
-                  </div>
                 </div>
-              )}
-              <DialogFooter className="gap-2">
-                <Button 
-                  variant="destructive" 
-                  onClick={() => handleAction("rejected")}
-                  disabled={approveMutation.isPending}
-                  data-testid="button-reject"
-                >
-                  Reject
-                </Button>
-                <Button 
-                  onClick={() => handleAction("approved")}
-                  disabled={approveMutation.isPending}
-                  data-testid="button-approve"
-                >
-                  {approveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Approve
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatsCard title="Hours This Week" value={timeEntries.reduce((sum, t) => sum + (t.hours || 0), 0).toFixed(1)} icon={Clock} description="Total logged hours" />
-          <StatsCard title="Pending Expenses" value={pendingExpenses.length.toString()} icon={DollarSign} description={`$${pendingExpenses.reduce((sum, e) => sum + (e.amount || 0), 0).toFixed(2)} total`} />
-          <StatsCard title="PTO Requests" value={ptoRequests.length.toString()} icon={Calendar} description={`${pendingPTO.length} pending`} />
-          <StatsCard title="My Submissions" value={(timeEntries.length + expenses.length).toString()} icon={CheckSquare} description={`${pendingTimeEntries.length + pendingExpenses.length} pending approval`} />
-        </div>
-      )}
-
-      <DashboardFilters isManager={isManager} />
-
-      <Tabs defaultValue="time" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 max-w-md">
-          <TabsTrigger value="time" data-testid="tab-time-entries">Time Entries</TabsTrigger>
-          <TabsTrigger value="expenses" data-testid="tab-expenses">Expenses</TabsTrigger>
-          <TabsTrigger value="pto" data-testid="tab-pto">PTO Requests</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="time" className="space-y-4 mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {timeEntries.slice(0, 6).map(entry => (
-              <TimeEntryCard
-                key={entry.id}
-                id={entry.id}
-                date={entry.date ? new Date(entry.date) : new Date()}
-                hours={entry.hours || 0}
-                location={entry.location || "N/A"}
-                project={entry.project || "N/A"}
-                priority={(entry.priority as "high" | "medium" | "low") || "medium"}
-                status={(entry.status as "pending" | "approved" | "rejected") || "pending"}
-                employeeName={isManager ? getEmployeeName(entry.employeeId) : undefined}
-              />
+              </TabsContent>
             ))}
-            {timeEntries.length === 0 && (
-              <p className="text-muted-foreground col-span-3 text-center py-8">No time entries found</p>
-            )}
-          </div>
-        </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
 
-        <TabsContent value="expenses" className="space-y-4 mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {expenses.slice(0, 6).map(expense => (
-              <ExpenseCard
-                key={expense.id}
-                id={expense.id}
-                date={expense.date ? new Date(expense.date) : new Date()}
-                amount={expense.amount || 0}
-                description={expense.description || "N/A"}
-                paymentMethod={expense.paymentMethod || "Cash"}
-                status={(expense.status as "pending" | "approved" | "rejected") || "pending"}
-                employeeName={isManager ? getEmployeeName(expense.employeeId) : undefined}
-                hasAttachments={!!expense.hasAttachments}
-              />
-            ))}
-            {expenses.length === 0 && (
-              <p className="text-muted-foreground col-span-3 text-center py-8">No expenses found</p>
-            )}
-          </div>
-        </TabsContent>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Time Entries (7d)</p>
+                <p className="text-2xl font-bold">{recentTimeEntries.length}</p>
+              </div>
+              <div className="flex items-center text-green-500">
+                <ArrowUpRight className="h-4 w-4" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-        <TabsContent value="pto" className="space-y-4 mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {ptoRequests.slice(0, 6).map(pto => {
-              const start = pto.startDate ? new Date(pto.startDate) : new Date();
-              const end = pto.endDate ? new Date(pto.endDate) : new Date();
-              const duration = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-              return (
-                <PTOCard
-                  key={pto.id}
-                  id={pto.id}
-                  startDate={start}
-                  endDate={end}
-                  leaveType={pto.leaveType || "Vacation"}
-                  status={(pto.status as "pending" | "approved" | "rejected") || "pending"}
-                  employeeName={isManager ? getEmployeeName(pto.employeeId) : undefined}
-                  duration={duration}
-                />
-              );
-            })}
-            {ptoRequests.length === 0 && (
-              <p className="text-muted-foreground col-span-3 text-center py-8">No PTO requests found</p>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Expenses (7d)</p>
+                <p className="text-2xl font-bold">{recentExpenses.length}</p>
+              </div>
+              <div className="flex items-center text-green-500">
+                <ArrowUpRight className="h-4 w-4" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Form Submissions</p>
+                <p className="text-2xl font-bold">{formSubmissions.length}</p>
+              </div>
+              <div className="flex items-center text-muted-foreground">
+                <TrendingUp className="h-4 w-4" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Fundraising Events</p>
+                <p className="text-2xl font-bold">{fundraisingEvents.length}</p>
+              </div>
+              <div className="flex items-center text-green-500">
+                <Target className="h-4 w-4" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
