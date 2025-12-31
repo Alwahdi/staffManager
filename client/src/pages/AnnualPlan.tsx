@@ -110,17 +110,16 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold mb-2">Annual Plan 2025</h1>
+          <h1 className="text-2xl md:text-3xl font-bold mb-2">Annual Plan 2026</h1>
           <p className="text-muted-foreground">Track goals and initiatives by region and quarter</p>
         </div>
-        {isManager && (
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-new-plan-item">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Item
-              </Button>
-            </DialogTrigger>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-new-plan-item">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Item
+            </Button>
+          </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add Annual Plan Item</DialogTitle>
@@ -189,7 +188,6 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               </form>
             </DialogContent>
           </Dialog>
-        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
