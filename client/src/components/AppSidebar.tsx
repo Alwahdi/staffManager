@@ -68,7 +68,7 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
     group: "Fundraising & Outreach",
     items: [
       { title: "Fundraising", url: "/fundraising", icon: Heart },
-      { title: "Masjid Outreach", url: "/masjid-outreach", icon: Building2, comingSoon: true },
+      { title: "Masjid Outreach", url: "/masjid-outreach", icon: Building2 },
       { title: "Donation Boxes", url: "/donation-boxes", icon: Package, comingSoon: true },
       { title: "Partner Orgs", url: "/partner-orgs", icon: Handshake, comingSoon: true },
     ],

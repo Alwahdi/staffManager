@@ -121,6 +121,26 @@ export const formSubmissions = pgTable("form_submissions", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const masjidOutreach = pgTable("masjid_outreach", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  street1: text("street1"),
+  street2: text("street2"),
+  city: text("city"),
+  state: text("state"),
+  postalCode: text("postal_code"),
+  country: text("country"),
+  email: text("email"),
+  phone: text("phone"),
+  donationAmount: real("donation_amount").default(0),
+  region: text("region").notNull().default("West"),
+  organizationType: text("organization_type").default("masjid"),
+  notes: text("notes"),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const employeesRelations = relations(employees, ({ many }) => ({
   timeEntries: many(timeEntries),
   expenses: many(expenses),
@@ -189,6 +209,12 @@ export const insertFormSubmissionSchema = createInsertSchema(formSubmissions).om
   updatedAt: true,
 });
 
+export const insertMasjidOutreachSchema = createInsertSchema(masjidOutreach).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const formTypeEnum = z.enum([
   "vacation_leave",
   "travel_expenses",
@@ -222,3 +248,6 @@ export type AnnualPlanItem = typeof annualPlanItems.$inferSelect;
 export type InsertFormSubmission = z.infer<typeof insertFormSubmissionSchema>;
 export type FormSubmission = typeof formSubmissions.$inferSelect;
 export type FormType = z.infer<typeof formTypeEnum>;
+
+export type InsertMasjidOutreach = z.infer<typeof insertMasjidOutreachSchema>;
+export type MasjidOutreach = typeof masjidOutreach.$inferSelect;

@@ -8,7 +8,8 @@ import {
   insertPTORequestSchema, 
   insertFundraisingEventSchema,
   insertAnnualPlanItemSchema,
-  insertFormSubmissionSchema
+  insertFormSubmissionSchema,
+  insertMasjidOutreachSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
@@ -515,6 +516,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error updating form submission:", error);
       res.status(500).json({ error: "Failed to update form submission" });
+    }
+  });
+
+  // Masjid Outreach routes
+  app.get("/api/masjid-outreach/region/:region", requireAuth, async (req, res) => {
+    try {
+      const entries = await storage.getMasjidOutreachByRegion(req.params.region);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching masjid outreach:", error);
+      res.status(500).json({ error: "Failed to fetch masjid outreach data" });
+    }
+  });
+
+  app.get("/api/masjid-outreach/:id", requireAuth, async (req, res) => {
+    try {
+      const entry = await storage.getMasjidOutreach(req.params.id);
+      if (!entry) {
+        return res.status(404).json({ error: "Entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      console.error("Error fetching masjid outreach entry:", error);
+      res.status(500).json({ error: "Failed to fetch entry" });
+    }
+  });
+
+  app.post("/api/masjid-outreach", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertMasjidOutreachSchema.parse(req.body);
+      const entry = await storage.createMasjidOutreach(validatedData);
+      res.status(201).json(entry);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating masjid outreach entry:", error);
+      res.status(500).json({ error: "Failed to create entry" });
+    }
+  });
+
+  app.patch("/api/masjid-outreach/:id", requireAuth, async (req, res) => {
+    try {
+      const updateSchema = insertMasjidOutreachSchema.partial();
+      const validatedData = updateSchema.parse(req.body);
+      const entry = await storage.updateMasjidOutreach(req.params.id, validatedData);
+      if (!entry) {
+        return res.status(404).json({ error: "Entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating masjid outreach entry:", error);
+      res.status(500).json({ error: "Failed to update entry" });
+    }
+  });
+
+  app.delete("/api/masjid-outreach/:id", requireManager, async (req, res) => {
+    try {
+      const deleted = await storage.deleteMasjidOutreach(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Entry not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting masjid outreach entry:", error);
+      res.status(500).json({ error: "Failed to delete entry" });
     }
   });
 

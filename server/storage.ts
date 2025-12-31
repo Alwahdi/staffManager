@@ -7,7 +7,8 @@ import {
   type FundraisingEvent, type InsertFundraisingEvent,
   type AnnualPlanItem, type InsertAnnualPlanItem,
   type FormSubmission, type InsertFormSubmission,
-  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions
+  type MasjidOutreach, type InsertMasjidOutreach,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, asc, desc } from "drizzle-orm";
@@ -58,6 +59,12 @@ export interface IStorage {
   getFormSubmission(id: string): Promise<FormSubmission | undefined>;
   createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission>;
   updateFormSubmission(id: string, submission: Partial<InsertFormSubmission>): Promise<FormSubmission | undefined>;
+  
+  getMasjidOutreachByRegion(region: string): Promise<MasjidOutreach[]>;
+  getMasjidOutreach(id: string): Promise<MasjidOutreach | undefined>;
+  createMasjidOutreach(entry: InsertMasjidOutreach): Promise<MasjidOutreach>;
+  updateMasjidOutreach(id: string, entry: Partial<InsertMasjidOutreach>): Promise<MasjidOutreach | undefined>;
+  deleteMasjidOutreach(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -294,6 +301,35 @@ export class DatabaseStorage implements IStorage {
       .where(eq(formSubmissions.id, id))
       .returning();
     return updated;
+  }
+
+  async getMasjidOutreachByRegion(region: string): Promise<MasjidOutreach[]> {
+    return db.select().from(masjidOutreach)
+      .where(eq(masjidOutreach.region, region))
+      .orderBy(asc(masjidOutreach.name));
+  }
+
+  async getMasjidOutreach(id: string): Promise<MasjidOutreach | undefined> {
+    const [entry] = await db.select().from(masjidOutreach).where(eq(masjidOutreach.id, id));
+    return entry;
+  }
+
+  async createMasjidOutreach(entry: InsertMasjidOutreach): Promise<MasjidOutreach> {
+    const [newEntry] = await db.insert(masjidOutreach).values(entry).returning();
+    return newEntry;
+  }
+
+  async updateMasjidOutreach(id: string, entry: Partial<InsertMasjidOutreach>): Promise<MasjidOutreach | undefined> {
+    const [updated] = await db.update(masjidOutreach)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(masjidOutreach.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteMasjidOutreach(id: string): Promise<boolean> {
+    const result = await db.delete(masjidOutreach).where(eq(masjidOutreach.id, id));
+    return true;
   }
 }
 
