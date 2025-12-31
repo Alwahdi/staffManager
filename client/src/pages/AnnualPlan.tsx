@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Calendar, Target, TrendingUp, CheckCircle, Eye, Edit, MapPin, Loader2 } from "lucide-react";
+import { Plus, Target, TrendingUp, CheckCircle, Calendar, Eye, Edit, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +11,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -205,15 +212,11 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
   const totalCollected = planItems.reduce((sum, item) => sum + getYearTotal(item), 0);
   const overallProgress = getProgress(totalCollected, totalGoal);
 
-  const getItemsByQuarter = (quarter: "Q1" | "Q2" | "Q3" | "Q4") => {
-    return planItems.filter(item => getQuarterTotal(item, quarter) > 0 || item.goal);
-  };
-
-  const regionStats = {
-    totalItems: planItems.length,
-    totalGoal: totalGoal,
-    totalCollected: totalCollected,
-    progress: overallProgress,
+  const formatCurrency = (value: number) => {
+    if (value >= 1000) {
+      return `$${(value / 1000).toFixed(0)}K`;
+    }
+    return `$${value.toLocaleString()}`;
   };
 
   if (isLoading) {
@@ -352,7 +355,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Total Goal</p>
-                <p className="text-2xl font-bold">${regionStats.totalGoal.toLocaleString()}</p>
+                <p className="text-2xl font-bold" data-testid="text-total-goal">${totalGoal.toLocaleString()}</p>
               </div>
             </div>
           </CardContent>
@@ -365,7 +368,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Collected</p>
-                <p className="text-2xl font-bold">${regionStats.totalCollected.toLocaleString()}</p>
+                <p className="text-2xl font-bold" data-testid="text-collected">${totalCollected.toLocaleString()}</p>
               </div>
             </div>
           </CardContent>
@@ -378,7 +381,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Progress</p>
-                <p className="text-2xl font-bold">{regionStats.progress.toFixed(1)}%</p>
+                <p className="text-2xl font-bold" data-testid="text-progress">{overallProgress.toFixed(1)}%</p>
               </div>
             </div>
           </CardContent>
@@ -391,7 +394,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Event Types</p>
-                <p className="text-2xl font-bold">{regionStats.totalItems}</p>
+                <p className="text-2xl font-bold" data-testid="text-event-types">{planItems.length}</p>
               </div>
             </div>
           </CardContent>
@@ -411,181 +414,190 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
           </CardContent>
         </Card>
       ) : (
-        <Tabs defaultValue="overview" className="w-full">
-          <TabsList className="grid w-full grid-cols-5 max-w-xl">
-            <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
-            <TabsTrigger value="Q1" data-testid="tab-q1">Q1</TabsTrigger>
-            <TabsTrigger value="Q2" data-testid="tab-q2">Q2</TabsTrigger>
-            <TabsTrigger value="Q3" data-testid="tab-q3">Q3</TabsTrigger>
-            <TabsTrigger value="Q4" data-testid="tab-q4">Q4</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview" className="mt-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {planItems.map(item => {
-                const yearTotal = getYearTotal(item);
-                const goal = item.goal || 0;
-                const progress = getProgress(yearTotal, goal);
-                return (
-                  <Card key={item.id} className="hover-elevate" data-testid={`card-plan-item-${item.id}`}>
-                    <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
-                      <div className="flex-1 space-y-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline">{getEventTypeLabel(item.eventType)}</Badge>
-                          {progress >= 100 && (
-                            <Badge className="bg-chart-2 text-white">Complete</Badge>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <div className={`h-2 w-2 rounded-full ${regionColors[item.region]}`}></div>
-                          <span>{item.region}</span>
-                        </div>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => handleView(item)} data-testid="button-view">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        {canEditItem(item) && (
-                          <Button size="icon" variant="ghost" onClick={() => handleEdit(item)} data-testid="button-edit">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="grid grid-cols-2 gap-2 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">Events/People</p>
-                          <p className="font-semibold">{item.eventsOrPeople || 0}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Per Event</p>
-                          <p className="font-semibold">${(item.expectedPerEventPerson || 0).toLocaleString()}</p>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">Progress</span>
-                          <span className="font-bold">{progress.toFixed(0)}%</span>
-                        </div>
-                        <Progress value={progress} className="h-2" />
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span>${yearTotal.toLocaleString()}</span>
-                          <span>${goal.toLocaleString()} goal</span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </TabsContent>
-
-          {(["Q1", "Q2", "Q3", "Q4"] as const).map(quarter => (
-            <TabsContent key={quarter} value={quarter} className="mt-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {planItems.map(item => {
-                  const quarterTotal = getQuarterTotal(item, quarter);
-                  const quarterGoal = (item.goal || 0) / 4;
-                  const progress = getProgress(quarterTotal, quarterGoal);
-                  const months = quarter === "Q1" ? ["Jan", "Feb", "Mar"] :
-                                quarter === "Q2" ? ["Apr", "May", "Jun"] :
-                                quarter === "Q3" ? ["Jul", "Aug", "Sep"] :
-                                ["Oct", "Nov", "Dec"];
-                  const monthKeys = quarter === "Q1" ? ["jan", "feb", "mar"] :
-                                   quarter === "Q2" ? ["apr", "may", "jun"] :
-                                   quarter === "Q3" ? ["jul", "aug", "sep"] :
-                                   ["oct", "nov", "dec"];
-                  return (
-                    <Card key={item.id} className="hover-elevate">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-center justify-between">
-                          <Badge variant="outline">{getEventTypeLabel(item.eventType)}</Badge>
-                          <Button size="icon" variant="ghost" onClick={() => handleEdit(item)}>
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="space-y-3">
-                        <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                          {months.map((month, i) => (
-                            <div key={month}>
-                              <p className="text-muted-foreground text-xs">{month}</p>
-                              <p className="font-semibold">${((item as any)[monthKeys[i]] || 0).toLocaleString()}</p>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="space-y-2 pt-2 border-t">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">{quarter} Total</span>
-                            <span className="font-bold">${quarterTotal.toLocaleString()}</span>
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="font-semibold sticky left-0 bg-muted/50 z-10">Event Type</TableHead>
+                    <TableHead className="text-right font-semibold">Jan</TableHead>
+                    <TableHead className="text-right font-semibold">Feb</TableHead>
+                    <TableHead className="text-right font-semibold">Mar</TableHead>
+                    <TableHead className="text-right font-semibold bg-muted">Q1</TableHead>
+                    <TableHead className="text-right font-semibold">Apr</TableHead>
+                    <TableHead className="text-right font-semibold">May</TableHead>
+                    <TableHead className="text-right font-semibold">Jun</TableHead>
+                    <TableHead className="text-right font-semibold bg-muted">Q2</TableHead>
+                    <TableHead className="text-right font-semibold">Jul</TableHead>
+                    <TableHead className="text-right font-semibold">Aug</TableHead>
+                    <TableHead className="text-right font-semibold">Sep</TableHead>
+                    <TableHead className="text-right font-semibold bg-muted">Q3</TableHead>
+                    <TableHead className="text-right font-semibold">Oct</TableHead>
+                    <TableHead className="text-right font-semibold">Nov</TableHead>
+                    <TableHead className="text-right font-semibold">Dec</TableHead>
+                    <TableHead className="text-right font-semibold bg-muted">Q4</TableHead>
+                    <TableHead className="text-right font-semibold bg-primary/10">Total</TableHead>
+                    <TableHead className="text-right font-semibold">Goal</TableHead>
+                    <TableHead className="text-center font-semibold">Progress</TableHead>
+                    <TableHead className="text-center font-semibold">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {planItems.map((item) => {
+                    const yearTotal = getYearTotal(item);
+                    const goal = item.goal || 0;
+                    const progress = getProgress(yearTotal, goal);
+                    const q1 = getQuarterTotal(item, "Q1");
+                    const q2 = getQuarterTotal(item, "Q2");
+                    const q3 = getQuarterTotal(item, "Q3");
+                    const q4 = getQuarterTotal(item, "Q4");
+                    
+                    return (
+                      <TableRow key={item.id} data-testid={`row-plan-item-${item.id}`}>
+                        <TableCell className="font-medium sticky left-0 bg-background z-10">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs">
+                              {getEventTypeLabel(item.eventType)}
+                            </Badge>
                           </div>
-                          <Progress value={progress} className="h-2" />
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            </TabsContent>
-          ))}
-        </Tabs>
+                        </TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.jan || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.feb || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.mar || 0)}</TableCell>
+                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q1)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.apr || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.may || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.jun || 0)}</TableCell>
+                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q2)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.jul || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.aug || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.sep || 0)}</TableCell>
+                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q3)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.oct || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.nov || 0)}</TableCell>
+                        <TableCell className="text-right text-sm">{formatCurrency(item.dec || 0)}</TableCell>
+                        <TableCell className="text-right text-sm font-medium bg-muted/30">{formatCurrency(q4)}</TableCell>
+                        <TableCell className="text-right text-sm font-bold bg-primary/5">{formatCurrency(yearTotal)}</TableCell>
+                        <TableCell className="text-right text-sm font-medium">{formatCurrency(goal)}</TableCell>
+                        <TableCell className="min-w-[120px]">
+                          <div className="flex items-center gap-2">
+                            <Progress value={progress} className="h-2 flex-1" />
+                            <span className="text-xs font-medium w-10 text-right">{progress.toFixed(0)}%</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center justify-center gap-1">
+                            <Button 
+                              size="icon" 
+                              variant="ghost" 
+                              onClick={() => handleView(item)} 
+                              data-testid={`button-view-${item.id}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {canEditItem(item) && (
+                              <Button 
+                                size="icon" 
+                                variant="ghost" 
+                                onClick={() => handleEdit(item)} 
+                                data-testid={`button-edit-${item.id}`}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  <TableRow className="bg-muted/50 font-bold">
+                    <TableCell className="sticky left-0 bg-muted/50 z-10">Total</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.jan || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.feb || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.mar || 0), 0))}</TableCell>
+                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q1"), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.apr || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.may || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.jun || 0), 0))}</TableCell>
+                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q2"), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.jul || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.aug || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.sep || 0), 0))}</TableCell>
+                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q3"), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.oct || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.nov || 0), 0))}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(planItems.reduce((s, i) => s + (i.dec || 0), 0))}</TableCell>
+                    <TableCell className="text-right bg-muted">{formatCurrency(planItems.reduce((s, i) => s + getQuarterTotal(i, "Q4"), 0))}</TableCell>
+                    <TableCell className="text-right bg-primary/10">{formatCurrency(totalCollected)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(totalGoal)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Progress value={overallProgress} className="h-2 flex-1" />
+                        <span className="text-xs font-medium w-10 text-right">{overallProgress.toFixed(0)}%</span>
+                      </div>
+                    </TableCell>
+                    <TableCell></TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-lg" data-testid="dialog-view-plan-item">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <div className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-primary" />
-              <DialogTitle>Plan Item Details</DialogTitle>
-            </div>
+            <DialogTitle>Plan Item Details</DialogTitle>
           </DialogHeader>
           {viewItem && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <Badge variant="outline">{getEventTypeLabel(viewItem.eventType)}</Badge>
-                <div className="flex items-center gap-1 text-sm">
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
                   <div className={`h-2 w-2 rounded-full ${regionColors[viewItem.region]}`}></div>
                   <span>{viewItem.region}</span>
                 </div>
               </div>
-
               <div className="grid grid-cols-3 gap-4 text-sm">
                 <div>
                   <p className="text-muted-foreground">Events/People</p>
                   <p className="font-semibold">{viewItem.eventsOrPeople || 0}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Per Event</p>
+                  <p className="text-muted-foreground">Expected per Event</p>
                   <p className="font-semibold">${(viewItem.expectedPerEventPerson || 0).toLocaleString()}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Goal</p>
+                  <p className="text-muted-foreground">Annual Goal</p>
                   <p className="font-semibold">${(viewItem.goal || 0).toLocaleString()}</p>
                 </div>
               </div>
-
-              <div className="bg-muted p-3 rounded-md">
-                <h4 className="font-semibold text-sm mb-3">Monthly Breakdown</h4>
-                <div className="grid grid-cols-4 gap-2 text-xs text-center">
+              <div className="border rounded-md p-4">
+                <h4 className="font-semibold mb-3">Monthly Breakdown</h4>
+                <div className="grid grid-cols-4 gap-3 text-sm">
                   {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, i) => {
                     const key = month.toLowerCase() as keyof AnnualPlanItem;
                     return (
-                      <div key={month}>
-                        <p className="text-muted-foreground">{month}</p>
+                      <div key={month} className="text-center p-2 bg-muted/30 rounded">
+                        <p className="text-muted-foreground text-xs">{month}</p>
                         <p className="font-semibold">${((viewItem[key] as number) || 0).toLocaleString()}</p>
                       </div>
                     );
                   })}
                 </div>
               </div>
-
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span>Total Collected</span>
+                  <span className="text-muted-foreground">Year Total</span>
                   <span className="font-bold">${getYearTotal(viewItem).toLocaleString()}</span>
                 </div>
                 <Progress value={getProgress(getYearTotal(viewItem), viewItem.goal || 0)} className="h-3" />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{getProgress(getYearTotal(viewItem), viewItem.goal || 0).toFixed(1)}% complete</span>
+                  <span>${(viewItem.goal || 0).toLocaleString()} goal</span>
+                </div>
               </div>
             </div>
           )}
@@ -593,36 +605,58 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
       </Dialog>
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-lg" data-testid="dialog-edit-plan-item">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <div className="flex items-center gap-2">
-              <Edit className="h-5 w-5 text-primary" />
-              <DialogTitle>Edit Monthly Values</DialogTitle>
-            </div>
+            <DialogTitle>Edit Plan Item</DialogTitle>
           </DialogHeader>
           {editItem && (
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div className="flex items-center gap-2">
                 <Badge variant="outline">{getEventTypeLabel(editItem.eventType)}</Badge>
+                <span className="text-sm text-muted-foreground">{editItem.region}</span>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].map(month => (
-                  <div key={month} className="space-y-1">
-                    <Label className="text-xs capitalize">{month}</Label>
-                    <Input 
-                      type="number" 
-                      name={month}
-                      defaultValue={(editItem as any)[month] || 0}
-                      className="text-sm"
-                    />
-                  </div>
-                ))}
+              <div className="border rounded-md p-4">
+                <h4 className="font-semibold mb-3">Monthly Values ($)</h4>
+                <div className="grid grid-cols-4 gap-3">
+                  {[
+                    { key: "jan", label: "Jan" },
+                    { key: "feb", label: "Feb" },
+                    { key: "mar", label: "Mar" },
+                    { key: "apr", label: "Apr" },
+                    { key: "may", label: "May" },
+                    { key: "jun", label: "Jun" },
+                    { key: "jul", label: "Jul" },
+                    { key: "aug", label: "Aug" },
+                    { key: "sep", label: "Sep" },
+                    { key: "oct", label: "Oct" },
+                    { key: "nov", label: "Nov" },
+                    { key: "dec", label: "Dec" },
+                  ].map(({ key, label }) => (
+                    <div key={key} className="space-y-1">
+                      <Label htmlFor={key} className="text-xs">{label}</Label>
+                      <Input
+                        type="number"
+                        id={key}
+                        name={key}
+                        defaultValue={(editItem[key as keyof AnnualPlanItem] as number) || 0}
+                        className="text-sm"
+                        data-testid={`input-${key}`}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="goal">Annual Goal</Label>
-                <Input type="number" name="goal" defaultValue={editItem.goal || 0} />
+                <Label htmlFor="goal">Annual Goal ($)</Label>
+                <Input
+                  type="number"
+                  id="goal"
+                  name="goal"
+                  defaultValue={editItem.goal || 0}
+                  data-testid="input-edit-goal"
+                />
               </div>
-              <Button type="submit" className="w-full" disabled={updateMutation.isPending}>
+              <Button type="submit" className="w-full" disabled={updateMutation.isPending} data-testid="button-save">
                 {updateMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 Save Changes
               </Button>
