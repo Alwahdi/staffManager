@@ -55,7 +55,7 @@ export default function Approvals() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
-      toast({ title: "Approved", description: "Time entry has been approved." });
+      toast({ title: "Approved", description: "Activity has been approved." });
       setIsTimeDialogOpen(false);
     },
   });
@@ -67,7 +67,7 @@ export default function Approvals() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
-      toast({ title: "Rejected", description: "Time entry has been rejected.", variant: "destructive" });
+      toast({ title: "Rejected", description: "Activity has been rejected.", variant: "destructive" });
       setIsTimeDialogOpen(false);
     },
   });
@@ -151,7 +151,7 @@ export default function Approvals() {
       <Tabs defaultValue="time" className="w-full">
         <TabsList className="grid w-full grid-cols-3 max-w-lg">
           <TabsTrigger value="time" data-testid="tab-time-entries">
-            Time ({pendingTimeEntries.length})
+            Activities ({pendingTimeEntries.length})
           </TabsTrigger>
           <TabsTrigger value="expenses" data-testid="tab-expenses">
             Expenses ({pendingExpenses.length})
@@ -164,7 +164,7 @@ export default function Approvals() {
         <TabsContent value="time" className="space-y-4 mt-6">
           {pendingTimeEntries.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              No pending time entries to review.
+              No pending activities to review.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -249,8 +249,8 @@ export default function Approvals() {
         <DialogContent className="max-w-lg" data-testid="dialog-time-entry">
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-blue-500" />
-              <DialogTitle>Time Entry Details</DialogTitle>
+              <Briefcase className="h-5 w-5 text-blue-500" />
+              <DialogTitle>Activity Details</DialogTitle>
             </div>
           </DialogHeader>
           {viewTimeEntry && (
@@ -278,16 +278,11 @@ export default function Approvals() {
               </div>
 
               <div className="bg-muted p-3 rounded-md space-y-2 text-sm">
-                <h4 className="font-semibold text-sm">Entry Details</h4>
-                <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">Hours:</span>
-                  <span className="font-bold text-lg">{viewTimeEntry.hours}h</span>
-                </div>
+                <h4 className="font-semibold text-sm">Activity Details</h4>
                 <div className="flex items-center gap-2">
                   <Briefcase className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Project:</span>
-                  <span>{viewTimeEntry.project}</span>
+                  <span className="font-semibold">{viewTimeEntry.project}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-muted-foreground" />

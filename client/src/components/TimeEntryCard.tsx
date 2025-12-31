@@ -8,7 +8,7 @@ import { format } from "date-fns";
 interface TimeEntryCardProps {
   id: string;
   date: Date;
-  hours: number;
+  hours?: number;
   location: string;
   project: string;
   priority: "high" | "medium" | "low";
@@ -22,7 +22,6 @@ interface TimeEntryCardProps {
 
 export function TimeEntryCard({
   date,
-  hours,
   location,
   project,
   priority,
@@ -61,7 +60,6 @@ export function TimeEntryCard({
         <div className="flex items-center gap-2 text-sm">
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <span data-testid="text-date">{format(date, "MMM dd, yyyy")}</span>
-          <span className="font-semibold ml-auto" data-testid="text-hours">{hours}h</span>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <MapPin className="h-4 w-4" />

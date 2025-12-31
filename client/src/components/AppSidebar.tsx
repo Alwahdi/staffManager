@@ -46,7 +46,7 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
   {
     group: "Tracking & Submissions",
     items: [
-      { title: "Time Entries", url: "/time-entries", icon: Clock },
+      { title: "Activity Log", url: "/time-entries", icon: Clock },
       { title: "Expenses", url: "/expenses", icon: DollarSign },
       { title: "Form Tracking", url: "/form-tracking", icon: ClipboardList },
     ],

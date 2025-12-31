@@ -13,8 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Search, MapPin, Mail, Phone, Eye, Users } from "lucide-react";
-import type { Employee } from "@shared/schema";
+import { Search, MapPin, Mail, Phone, Eye, Users, Activity, FileText, DollarSign, Calendar } from "lucide-react";
+import type { Employee, TimeEntry, Expense, PTORequest } from "@shared/schema";
 
 const regions = ["Northeast", "Southwest", "West", "Southeast", "Midwest"] as const;
 
@@ -34,6 +34,30 @@ export default function Employees() {
   const { data: employees = [], isLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
+
+  const { data: timeEntries = [] } = useQuery<TimeEntry[]>({
+    queryKey: ["/api/time-entries"],
+  });
+
+  const { data: expenses = [] } = useQuery<Expense[]>({
+    queryKey: ["/api/expenses"],
+  });
+
+  const { data: ptoRequests = [] } = useQuery<PTORequest[]>({
+    queryKey: ["/api/pto-requests"],
+  });
+
+  const getEmployeeStats = (employeeId: string) => {
+    const empTimeEntries = timeEntries.filter(t => t.employeeId === employeeId);
+    const empExpenses = expenses.filter(e => e.employeeId === employeeId);
+    const empPTO = ptoRequests.filter(p => p.employeeId === employeeId);
+    return {
+      activities: empTimeEntries.length,
+      expenses: empExpenses.length,
+      pto: empPTO.length,
+      total: empTimeEntries.length + empExpenses.length + empPTO.length,
+    };
+  };
 
   const filteredEmployees = employees.filter(
     (emp) =>
@@ -167,14 +191,26 @@ export default function Employees() {
                         </div>
                       </div>
                     </div>
-                    <div className="mt-3 pt-3 border-t flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Mail className="h-3 w-3" />
-                        <span className="truncate max-w-32">{employee.email}</span>
+                    <div className="mt-3 pt-3 border-t">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-3 text-xs">
+                          <div className="flex items-center gap-1">
+                            <Activity className="h-3 w-3 text-muted-foreground" />
+                            <span>{getEmployeeStats(employee.id).activities}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <DollarSign className="h-3 w-3 text-muted-foreground" />
+                            <span>{getEmployeeStats(employee.id).expenses}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3 text-muted-foreground" />
+                            <span>{getEmployeeStats(employee.id).pto}</span>
+                          </div>
+                        </div>
+                        <Button size="sm" variant="ghost" onClick={() => handleViewProfile(employee)} data-testid="button-view-profile">
+                          <Eye className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <Button size="sm" variant="ghost" onClick={() => handleViewProfile(employee)} data-testid="button-view-profile">
-                        <Eye className="h-4 w-4" />
-                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -220,14 +256,26 @@ export default function Employees() {
                         </div>
                       </div>
                     </div>
-                    <div className="mt-3 pt-3 border-t flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Phone className="h-3 w-3" />
-                        <span>{employee.phone}</span>
+                    <div className="mt-3 pt-3 border-t">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-3 text-xs">
+                          <div className="flex items-center gap-1">
+                            <Activity className="h-3 w-3 text-muted-foreground" />
+                            <span>{getEmployeeStats(employee.id).activities}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <DollarSign className="h-3 w-3 text-muted-foreground" />
+                            <span>{getEmployeeStats(employee.id).expenses}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3 text-muted-foreground" />
+                            <span>{getEmployeeStats(employee.id).pto}</span>
+                          </div>
+                        </div>
+                        <Button size="sm" variant="ghost" onClick={() => handleViewProfile(employee)} data-testid="button-view-profile">
+                          <Eye className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <Button size="sm" variant="ghost" onClick={() => handleViewProfile(employee)} data-testid="button-view-profile">
-                        <Eye className="h-4 w-4" />
-                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -254,6 +302,20 @@ export default function Employees() {
                   <h2 className="text-xl font-bold">{selectedEmployee.name}</h2>
                   <p className="text-muted-foreground">{selectedEmployee.position}</p>
                   {getRoleBadge(selectedEmployee.status)}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-4 p-3 bg-muted/50 rounded-md">
+                <div className="text-center">
+                  <p className="text-2xl font-bold">{getEmployeeStats(selectedEmployee.id).activities}</p>
+                  <p className="text-xs text-muted-foreground">Activities</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold">{getEmployeeStats(selectedEmployee.id).expenses}</p>
+                  <p className="text-xs text-muted-foreground">Expenses</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold">{getEmployeeStats(selectedEmployee.id).pto}</p>
+                  <p className="text-xs text-muted-foreground">PTO Requests</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">

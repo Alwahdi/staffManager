@@ -26,7 +26,6 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     date: "",
-    hours: "",
     project: "",
     location: "",
     priority: "medium",
@@ -50,16 +49,16 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
       toast({
-        title: "Time Entry Submitted",
-        description: "Your time entry has been submitted for approval.",
+        title: "Activity Submitted",
+        description: "Your activity has been submitted for approval.",
       });
       setIsDialogOpen(false);
-      setFormData({ date: "", hours: "", project: "", location: "", priority: "medium", description: "" });
+      setFormData({ date: "", project: "", location: "", priority: "medium", description: "" });
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to submit time entry.",
+        description: "Failed to submit activity.",
         variant: "destructive",
       });
     },
@@ -71,7 +70,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
     createMutation.mutate({
       employeeId,
       date: formData.date,
-      hours: parseFloat(formData.hours),
+      hours: 8,
       project: formData.project,
       location: formData.location,
       priority: formData.priority,
@@ -97,8 +96,8 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold mb-2">Time Entries</h1>
-          <p className="text-muted-foreground">Track your work hours and activities</p>
+          <h1 className="text-2xl md:text-3xl font-bold mb-2">Activity Log</h1>
+          <p className="text-muted-foreground">Log your tasks and work activities</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -109,35 +108,19 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Submit Time Entry</DialogTitle>
+              <DialogTitle>Log Activity</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="date">Date</Label>
-                  <Input 
-                    type="date" 
-                    id="date" 
-                    value={formData.date}
-                    onChange={(e) => setFormData({...formData, date: e.target.value})}
-                    required 
-                    data-testid="input-date" 
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="hours">Hours</Label>
-                  <Input 
-                    type="number" 
-                    id="hours" 
-                    step="0.5" 
-                    min="0.5" 
-                    max="24" 
-                    value={formData.hours}
-                    onChange={(e) => setFormData({...formData, hours: e.target.value})}
-                    required 
-                    data-testid="input-hours" 
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="date">Date</Label>
+                <Input 
+                  type="date" 
+                  id="date" 
+                  value={formData.date}
+                  onChange={(e) => setFormData({...formData, date: e.target.value})}
+                  required 
+                  data-testid="input-date" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="project">Project</Label>
@@ -192,7 +175,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
               </div>
               <Button type="submit" className="w-full" disabled={createMutation.isPending} data-testid="button-submit">
                 {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Submit Time Entry
+                Submit Activity
               </Button>
             </form>
           </DialogContent>
@@ -201,7 +184,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
 
       {timeEntries.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
-          No time entries yet. Click "New Entry" to add your first time entry.
+          No activities logged yet. Click "New Entry" to log your first activity.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

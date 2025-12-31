@@ -29,6 +29,8 @@ interface PendingItem {
     venue?: string;
     goal?: number;
     guestCount?: number;
+    project?: string;
+    location?: string;
   };
 }
 
@@ -59,7 +61,7 @@ export function PendingItemDialog({ item, open, onOpenChange, onAction }: Pendin
     switch (item.type) {
       case "Fundraising Event":
         return <Heart className="h-5 w-5 text-primary" />;
-      case "Time Entry":
+      case "Activity":
         return <Clock className="h-5 w-5 text-blue-500" />;
       case "Expense":
         return <DollarSign className="h-5 w-5 text-green-500" />;
@@ -205,14 +207,14 @@ export function PendingItemDialog({ item, open, onOpenChange, onAction }: Pendin
             </div>
           )}
 
-          {item.type === "Time Entry" && (
+          {item.type === "Activity" && (
             <div className="bg-muted p-3 rounded-md space-y-2">
-              <h4 className="font-semibold text-sm">Time Entry Details</h4>
+              <h4 className="font-semibold text-sm">Activity Details</h4>
               {isEditing ? (
                 <div className="space-y-3">
                   <div>
-                    <Label className="text-xs">Hours</Label>
-                    <Input type="number" defaultValue={item.details?.hours || 8} className="mt-1" />
+                    <Label className="text-xs">Project</Label>
+                    <Input type="text" defaultValue={item.details?.project || "Community Outreach"} className="mt-1" />
                   </div>
                   <div>
                     <Label className="text-xs">Description</Label>
@@ -222,8 +224,8 @@ export function PendingItemDialog({ item, open, onOpenChange, onAction }: Pendin
               ) : (
                 <div className="text-sm">
                   <div>
-                    <p className="text-muted-foreground text-xs">Hours</p>
-                    <p>{item.details?.hours || 8} hours</p>
+                    <p className="text-muted-foreground text-xs">Project</p>
+                    <p className="font-semibold">{item.details?.project || "Community Outreach"}</p>
                   </div>
                   <div className="mt-2">
                     <p className="text-muted-foreground text-xs">Description</p>

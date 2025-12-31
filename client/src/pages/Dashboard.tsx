@@ -117,8 +117,8 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
       activities.push({
         id: `time-${entry.id}`,
         type: "time",
-        title: "Time Entry",
-        description: `${entry.hours}h at ${entry.location}`,
+        title: "Activity",
+        description: `${entry.project} at ${entry.location}`,
         status: entry.status,
         region: emp?.region || "Unknown",
         timestamp: new Date(entry.createdAt || entry.date),
@@ -132,7 +132,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
         id: `expense-${expense.id}`,
         type: "expense",
         title: "Expense Report",
-        description: `$${expense.amount.toFixed(2)} - ${expense.description}`,
+        description: `$${(expense.amount || 0).toFixed(2)} - ${expense.description}`,
         status: expense.status,
         region: emp?.region || "Unknown",
         timestamp: new Date(expense.createdAt || expense.date),
@@ -366,7 +366,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
                     </div>
                     <div className="grid grid-cols-4 gap-4 text-sm">
                       <div>
-                        <p className="text-muted-foreground text-xs">Time Entries</p>
+                        <p className="text-muted-foreground text-xs">Activities</p>
                         <p className="font-semibold">{stats.timeEntryCount}</p>
                       </div>
                       <div>
@@ -543,7 +543,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Time Entries (7d)</p>
+                <p className="text-sm text-muted-foreground">Activities (7d)</p>
                 <p className="text-2xl font-bold">{recentTimeEntries.length}</p>
               </div>
               <div className="flex items-center text-green-500">
