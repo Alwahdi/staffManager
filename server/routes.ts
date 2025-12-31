@@ -11,7 +11,8 @@ import {
   insertFormSubmissionSchema,
   insertMasjidOutreachSchema,
   insertOutreachContactSchema,
-  insertOutreachVisitSchema
+  insertOutreachVisitSchema,
+  insertPlanEventDetailSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
@@ -455,6 +456,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting annual plan item:", error);
       res.status(500).json({ error: "Failed to delete annual plan item" });
+    }
+  });
+
+  app.get("/api/plan-event-details/:planItemId", requireAuth, async (req, res) => {
+    try {
+      const { month } = req.query;
+      const details = await storage.getPlanEventDetails(req.params.planItemId, month as string | undefined);
+      res.json(details);
+    } catch (error) {
+      console.error("Error fetching plan event details:", error);
+      res.status(500).json({ error: "Failed to fetch plan event details" });
+    }
+  });
+
+  app.post("/api/plan-event-details", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertPlanEventDetailSchema.parse(req.body);
+      const detail = await storage.createPlanEventDetail(validatedData);
+      res.status(201).json(detail);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating plan event detail:", error);
+      res.status(500).json({ error: "Failed to create plan event detail" });
+    }
+  });
+
+  app.patch("/api/plan-event-details/:id", requireAuth, async (req, res) => {
+    try {
+      const updateSchema = insertPlanEventDetailSchema.partial();
+      const validatedData = updateSchema.parse(req.body);
+      const detail = await storage.updatePlanEventDetail(req.params.id, validatedData);
+      if (!detail) {
+        return res.status(404).json({ error: "Plan event detail not found" });
+      }
+      res.json(detail);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating plan event detail:", error);
+      res.status(500).json({ error: "Failed to update plan event detail" });
+    }
+  });
+
+  app.delete("/api/plan-event-details/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deletePlanEventDetail(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Plan event detail not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting plan event detail:", error);
+      res.status(500).json({ error: "Failed to delete plan event detail" });
     }
   });
 

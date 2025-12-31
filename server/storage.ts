@@ -10,7 +10,8 @@ import {
   type MasjidOutreach, type InsertMasjidOutreach,
   type OutreachContact, type InsertOutreachContact,
   type OutreachVisit, type InsertOutreachVisit,
-  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits
+  type PlanEventDetail, type InsertPlanEventDetail,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits, planEventDetails
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, asc, desc } from "drizzle-orm";
@@ -78,6 +79,11 @@ export interface IStorage {
   createOutreachVisit(visit: InsertOutreachVisit): Promise<OutreachVisit>;
   updateOutreachVisit(id: string, visit: Partial<InsertOutreachVisit>): Promise<OutreachVisit | undefined>;
   deleteOutreachVisit(id: string): Promise<boolean>;
+  
+  getPlanEventDetails(planItemId: string, month?: string): Promise<PlanEventDetail[]>;
+  createPlanEventDetail(detail: InsertPlanEventDetail): Promise<PlanEventDetail>;
+  updatePlanEventDetail(id: string, detail: Partial<InsertPlanEventDetail>): Promise<PlanEventDetail | undefined>;
+  deletePlanEventDetail(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -394,6 +400,38 @@ export class DatabaseStorage implements IStorage {
 
   async deleteOutreachVisit(id: string): Promise<boolean> {
     await db.delete(outreachVisits).where(eq(outreachVisits.id, id));
+    return true;
+  }
+
+  async getPlanEventDetails(planItemId: string, month?: string): Promise<PlanEventDetail[]> {
+    if (month) {
+      return db.select().from(planEventDetails)
+        .where(and(
+          eq(planEventDetails.planItemId, planItemId),
+          eq(planEventDetails.month, month)
+        ))
+        .orderBy(asc(planEventDetails.createdAt));
+    }
+    return db.select().from(planEventDetails)
+      .where(eq(planEventDetails.planItemId, planItemId))
+      .orderBy(asc(planEventDetails.month), asc(planEventDetails.createdAt));
+  }
+
+  async createPlanEventDetail(detail: InsertPlanEventDetail): Promise<PlanEventDetail> {
+    const [newDetail] = await db.insert(planEventDetails).values(detail).returning();
+    return newDetail;
+  }
+
+  async updatePlanEventDetail(id: string, detail: Partial<InsertPlanEventDetail>): Promise<PlanEventDetail | undefined> {
+    const [updated] = await db.update(planEventDetails)
+      .set(detail)
+      .where(eq(planEventDetails.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePlanEventDetail(id: string): Promise<boolean> {
+    await db.delete(planEventDetails).where(eq(planEventDetails.id, id));
     return true;
   }
 }
