@@ -101,16 +101,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/auth/session", async (req, res) => {
     if (req.session.userId) {
       let employeeRegion: string | undefined;
+      let employeeName: string | undefined;
       if (req.session.employeeId) {
         const employee = await storage.getEmployee(req.session.employeeId);
         employeeRegion = employee?.region;
+        employeeName = employee?.name;
       }
       res.json({ 
         authenticated: true, 
         user: { 
           role: req.session.role,
           employeeId: req.session.employeeId,
-          region: employeeRegion
+          region: employeeRegion,
+          name: employeeName
         } 
       });
     } else {

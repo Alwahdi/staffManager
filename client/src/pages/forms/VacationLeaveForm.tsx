@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,30 +8,32 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ArrowLeft, Send, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+interface SessionUser {
+  role: string;
+  employeeId?: string;
+  region?: string;
+  name?: string;
+}
+
 export default function VacationLeaveForm() {
   const [employmentStatus, setEmploymentStatus] = useState("full-time");
-  const [leaveType, setLeaveType] = useState<string[]>([]);
+  const [leaveType, setLeaveType] = useState("");
   const [otherReason, setOtherReason] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [employeeName, setEmployeeName] = useState("");
   const [supervisor, setSupervisor] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [signature, setSignature] = useState("");
-  const [signatureDate, setSignatureDate] = useState("");
   const { toast } = useToast();
 
-  const handleLeaveTypeChange = (type: string, checked: boolean) => {
-    if (checked) {
-      setLeaveType([...leaveType, type]);
-    } else {
-      setLeaveType(leaveType.filter(t => t !== type));
-    }
-  };
+  const { data: sessionData } = useQuery<{ authenticated: boolean; user?: SessionUser }>({
+    queryKey: ["/api/auth/session"],
+  });
+
+  const employeeName = sessionData?.user?.name || "Unknown Employee";
 
   const submitMutation = useMutation({
     mutationFn: async (formData: Record<string, unknown>) => {
@@ -45,7 +47,7 @@ export default function VacationLeaveForm() {
     onSuccess: () => {
       setIsSubmitted(true);
     },
-    onError: (error) => {
+    onError: () => {
       toast({
         title: "Submission Failed",
         description: "There was an error submitting your form. Please try again.",
@@ -56,16 +58,21 @@ export default function VacationLeaveForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!leaveType) {
+      toast({
+        title: "Selection Required",
+        description: "Please select a reason for your time off request.",
+        variant: "destructive",
+      });
+      return;
+    }
     const formData = {
-      employeeName,
       supervisor,
       employmentStatus,
       dateFrom,
       dateTo,
-      leaveTypes: leaveType,
-      otherReason: leaveType.includes("other") ? otherReason : "",
-      signature,
-      signatureDate,
+      leaveType,
+      otherReason: leaveType === "other" ? otherReason : "",
     };
     submitMutation.mutate(formData);
   };
@@ -127,12 +134,24 @@ export default function VacationLeaveForm() {
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="employeeName">Employee Name</Label>
-                <Input id="employeeName" placeholder="Enter your full name" required data-testid="input-employee-name" value={employeeName} onChange={(e) => setEmployeeName(e.target.value)} />
+                <Label>Employee Name</Label>
+                <Input 
+                  value={employeeName} 
+                  disabled 
+                  className="bg-muted" 
+                  data-testid="input-employee-name" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="supervisorManager">Supervisor/Manager</Label>
-                <Input id="supervisorManager" placeholder="Enter supervisor name" required data-testid="input-supervisor" value={supervisor} onChange={(e) => setSupervisor(e.target.value)} />
+                <Input 
+                  id="supervisorManager" 
+                  placeholder="Enter supervisor name" 
+                  required 
+                  data-testid="input-supervisor" 
+                  value={supervisor} 
+                  onChange={(e) => setSupervisor(e.target.value)} 
+                />
               </div>
             </div>
 
@@ -155,11 +174,25 @@ export default function VacationLeaveForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="dateFrom" className="text-sm text-muted-foreground">From</Label>
-                  <Input id="dateFrom" type="date" required data-testid="input-date-from" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                  <Input 
+                    id="dateFrom" 
+                    type="date" 
+                    required 
+                    data-testid="input-date-from" 
+                    value={dateFrom} 
+                    onChange={(e) => setDateFrom(e.target.value)} 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="dateTo" className="text-sm text-muted-foreground">To</Label>
-                  <Input id="dateTo" type="date" required data-testid="input-date-to" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                  <Input 
+                    id="dateTo" 
+                    type="date" 
+                    required 
+                    data-testid="input-date-to" 
+                    value={dateTo} 
+                    onChange={(e) => setDateTo(e.target.value)} 
+                  />
                 </div>
               </div>
             </div>
@@ -173,54 +206,29 @@ export default function VacationLeaveForm() {
                 </p>
               </div>
 
-              <div className="space-y-3">
+              <RadioGroup value={leaveType} onValueChange={setLeaveType} className="space-y-3">
                 <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="vacation" 
-                    checked={leaveType.includes("vacation")}
-                    onCheckedChange={(checked) => handleLeaveTypeChange("vacation", checked as boolean)}
-                    data-testid="checkbox-vacation"
-                  />
+                  <RadioGroupItem value="vacation" id="vacation" data-testid="radio-vacation" />
                   <Label htmlFor="vacation" className="font-normal">Vacation</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="sick" 
-                    checked={leaveType.includes("sick")}
-                    onCheckedChange={(checked) => handleLeaveTypeChange("sick", checked as boolean)}
-                    data-testid="checkbox-sick"
-                  />
+                  <RadioGroupItem value="sick" id="sick" data-testid="radio-sick" />
                   <Label htmlFor="sick" className="font-normal">Sick</Label>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Checkbox 
-                    id="other" 
-                    checked={leaveType.includes("other")}
-                    onCheckedChange={(checked) => handleLeaveTypeChange("other", checked as boolean)}
-                    data-testid="checkbox-other"
-                  />
+                  <RadioGroupItem value="other" id="other" data-testid="radio-other" />
                   <Label htmlFor="other" className="font-normal">Other:</Label>
                   <Input 
                     value={otherReason}
                     onChange={(e) => setOtherReason(e.target.value)}
                     placeholder="Specify reason"
                     className="flex-1"
-                    disabled={!leaveType.includes("other")}
+                    disabled={leaveType !== "other"}
+                    required={leaveType === "other"}
                     data-testid="input-other-reason"
                   />
                 </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="employeeSignature">Employee Signature</Label>
-                <Input id="employeeSignature" placeholder="Type your name as signature" required data-testid="input-signature" value={signature} onChange={(e) => setSignature(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signatureDate">Date</Label>
-                <Input id="signatureDate" type="date" required data-testid="input-date" value={signatureDate} onChange={(e) => setSignatureDate(e.target.value)} />
-              </div>
+              </RadioGroup>
             </div>
 
             <div className="border-t pt-6 mt-6">
