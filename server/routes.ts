@@ -462,7 +462,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/plan-event-details/:planItemId", requireAuth, async (req, res) => {
     try {
       const { month } = req.query;
-      const details = await storage.getPlanEventDetails(req.params.planItemId, month as string | undefined);
+      const planItemId = req.params.planItemId === "all" ? undefined : req.params.planItemId;
+      const details = await storage.getPlanEventDetails(planItemId, month as string | undefined);
       res.json(details);
     } catch (error) {
       console.error("Error fetching plan event details:", error);

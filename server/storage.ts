@@ -80,7 +80,7 @@ export interface IStorage {
   updateOutreachVisit(id: string, visit: Partial<InsertOutreachVisit>): Promise<OutreachVisit | undefined>;
   deleteOutreachVisit(id: string): Promise<boolean>;
   
-  getPlanEventDetails(planItemId: string, month?: string): Promise<PlanEventDetail[]>;
+  getPlanEventDetails(planItemId?: string, month?: string): Promise<PlanEventDetail[]>;
   createPlanEventDetail(detail: InsertPlanEventDetail): Promise<PlanEventDetail>;
   updatePlanEventDetail(id: string, detail: Partial<InsertPlanEventDetail>): Promise<PlanEventDetail | undefined>;
   deletePlanEventDetail(id: string): Promise<boolean>;
@@ -403,8 +403,8 @@ export class DatabaseStorage implements IStorage {
     return true;
   }
 
-  async getPlanEventDetails(planItemId: string, month?: string): Promise<PlanEventDetail[]> {
-    if (month) {
+  async getPlanEventDetails(planItemId?: string, month?: string): Promise<PlanEventDetail[]> {
+    if (planItemId && month) {
       return db.select().from(planEventDetails)
         .where(and(
           eq(planEventDetails.planItemId, planItemId),
@@ -412,8 +412,17 @@ export class DatabaseStorage implements IStorage {
         ))
         .orderBy(asc(planEventDetails.createdAt));
     }
+    if (planItemId) {
+      return db.select().from(planEventDetails)
+        .where(eq(planEventDetails.planItemId, planItemId))
+        .orderBy(asc(planEventDetails.month), asc(planEventDetails.createdAt));
+    }
+    if (month) {
+      return db.select().from(planEventDetails)
+        .where(eq(planEventDetails.month, month))
+        .orderBy(asc(planEventDetails.planItemId), asc(planEventDetails.createdAt));
+    }
     return db.select().from(planEventDetails)
-      .where(eq(planEventDetails.planItemId, planItemId))
       .orderBy(asc(planEventDetails.month), asc(planEventDetails.createdAt));
   }
 
