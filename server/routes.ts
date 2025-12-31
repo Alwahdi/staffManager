@@ -9,7 +9,9 @@ import {
   insertFundraisingEventSchema,
   insertAnnualPlanItemSchema,
   insertFormSubmissionSchema,
-  insertMasjidOutreachSchema
+  insertMasjidOutreachSchema,
+  insertOutreachContactSchema,
+  insertOutreachVisitSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
@@ -601,10 +603,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/outreach-contacts", requireAuth, async (req, res) => {
     try {
-      const contact = await storage.createOutreachContact(req.body);
+      const validatedData = insertOutreachContactSchema.parse(req.body);
+      const contact = await storage.createOutreachContact(validatedData);
       res.status(201).json(contact);
     } catch (error) {
       console.error("Error creating contact:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to create contact" });
     }
   });
@@ -644,10 +650,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/outreach-visits", requireAuth, async (req, res) => {
     try {
-      const visit = await storage.createOutreachVisit(req.body);
+      const validatedData = insertOutreachVisitSchema.parse(req.body);
+      const visit = await storage.createOutreachVisit(validatedData);
       res.status(201).json(visit);
     } catch (error) {
       console.error("Error creating visit:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to create visit" });
     }
   });
