@@ -588,6 +588,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Outreach Contacts routes
+  app.get("/api/outreach-contacts/organization/:organizationId", requireAuth, async (req, res) => {
+    try {
+      const contacts = await storage.getContactsByOrganization(req.params.organizationId);
+      res.json(contacts);
+    } catch (error) {
+      console.error("Error fetching contacts:", error);
+      res.status(500).json({ error: "Failed to fetch contacts" });
+    }
+  });
+
+  app.post("/api/outreach-contacts", requireAuth, async (req, res) => {
+    try {
+      const contact = await storage.createOutreachContact(req.body);
+      res.status(201).json(contact);
+    } catch (error) {
+      console.error("Error creating contact:", error);
+      res.status(500).json({ error: "Failed to create contact" });
+    }
+  });
+
+  app.patch("/api/outreach-contacts/:id", requireAuth, async (req, res) => {
+    try {
+      const contact = await storage.updateOutreachContact(req.params.id, req.body);
+      if (!contact) {
+        return res.status(404).json({ error: "Contact not found" });
+      }
+      res.json(contact);
+    } catch (error) {
+      console.error("Error updating contact:", error);
+      res.status(500).json({ error: "Failed to update contact" });
+    }
+  });
+
+  app.delete("/api/outreach-contacts/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteOutreachContact(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting contact:", error);
+      res.status(500).json({ error: "Failed to delete contact" });
+    }
+  });
+
   app.post("/api/seed", requireManager, async (_req, res) => {
     try {
       const existingAdmin = await storage.getUserByUsername("admin@purehands.org");

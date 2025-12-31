@@ -141,6 +141,18 @@ export const masjidOutreach = pgTable("masjid_outreach", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const outreachContacts = pgTable("outreach_contacts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull(),
+  contactName: text("contact_name").notNull(),
+  identityType: text("identity_type").notNull().default("primary"),
+  email: text("email"),
+  phone: text("phone"),
+  title: text("title"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const employeesRelations = relations(employees, ({ many }) => ({
   timeEntries: many(timeEntries),
   expenses: many(expenses),
@@ -215,6 +227,11 @@ export const insertMasjidOutreachSchema = createInsertSchema(masjidOutreach).omi
   updatedAt: true,
 });
 
+export const insertOutreachContactSchema = createInsertSchema(outreachContacts).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const formTypeEnum = z.enum([
   "vacation_leave",
   "travel_expenses",
@@ -251,3 +268,6 @@ export type FormType = z.infer<typeof formTypeEnum>;
 
 export type InsertMasjidOutreach = z.infer<typeof insertMasjidOutreachSchema>;
 export type MasjidOutreach = typeof masjidOutreach.$inferSelect;
+
+export type InsertOutreachContact = z.infer<typeof insertOutreachContactSchema>;
+export type OutreachContact = typeof outreachContacts.$inferSelect;
