@@ -11,7 +11,7 @@ import {
   Handshake,
   Target,
 } from "lucide-react";
-import logoImage from "@assets/Screenshot_2025-12-31_at_10.14.56_AM_1767197700359.png";
+import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
   Sidebar,
   SidebarContent,
@@ -88,8 +88,8 @@ export function AppSidebar({ userRole }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
-        <div className="flex items-center justify-center bg-white rounded-md p-2">
-          <img src={logoImage} alt="Purehands Logo" className="h-12 object-contain" />
+        <div className="flex items-center justify-center py-2">
+          <img src={logoImage} alt="Purehands Logo" className="h-10 object-contain" />
         </div>
         <Badge 
           className={userRole === "manager" ? "bg-white text-sidebar mt-2" : "bg-chart-2 mt-2"}
