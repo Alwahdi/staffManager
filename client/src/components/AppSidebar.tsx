@@ -1,6 +1,5 @@
 import {
   Home,
-  Clock,
   DollarSign,
   Users,
   CheckSquare,
@@ -10,8 +9,9 @@ import {
   Handshake,
   Target,
   FileText,
-  ClipboardList,
   History,
+  ClipboardList,
+  Wallet,
 } from "lucide-react";
 import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
@@ -46,9 +46,10 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
   {
     group: "Tracking & Submissions",
     items: [
-      { title: "Activity Log", url: "/time-entries", icon: Clock },
+      { title: "Fundraising Tracker", url: "/fundraising-tracker", icon: Heart },
+      { title: "Form Tracker", url: "/form-tracker", icon: ClipboardList },
+      { title: "Budget Tracker", url: "/budget-tracker", icon: Wallet },
       { title: "Expenses", url: "/expenses", icon: DollarSign },
-      { title: "Form Tracking", url: "/form-tracking", icon: ClipboardList },
     ],
   },
   {

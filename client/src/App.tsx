@@ -13,6 +13,9 @@ import TimeEntries from "@/pages/TimeEntries";
 import Expenses from "@/pages/Expenses";
 import PTORequests from "@/pages/PTORequests";
 import Approvals from "@/pages/Approvals";
+import FundraisingTracker from "@/pages/FundraisingTracker";
+import FormTracker from "@/pages/FormTracker";
+import BudgetTracker from "@/pages/BudgetTracker";
 import Employees from "@/pages/Employees";
 import Fundraising from "@/pages/Fundraising";
 import AnnualPlan from "@/pages/AnnualPlan";
@@ -42,8 +45,15 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
   return (
     <Switch>
       <Route path="/">
-        <Dashboard userRole="employee" />
+        <Dashboard isManager={false} />
       </Route>
+      <Route path="/fundraising-tracker">
+        <FundraisingTracker isManager={false} />
+      </Route>
+      <Route path="/form-tracker">
+        <FormTracker isManager={false} />
+      </Route>
+      <Route path="/budget-tracker" component={BudgetTracker} />
       <Route path="/time-entries">
         <TimeEntries isManager={false} />
       </Route>
@@ -78,8 +88,15 @@ function ManagerRouter() {
   return (
     <Switch>
       <Route path="/">
-        <Dashboard userRole="manager" />
+        <Dashboard isManager={true} />
       </Route>
+      <Route path="/fundraising-tracker">
+        <FundraisingTracker isManager={true} />
+      </Route>
+      <Route path="/form-tracker">
+        <FormTracker isManager={true} />
+      </Route>
+      <Route path="/budget-tracker" component={BudgetTracker} />
       <Route path="/time-entries">
         <TimeEntries isManager={true} />
       </Route>
