@@ -10,6 +10,8 @@ import {
   Handshake,
   Target,
   FileText,
+  ClipboardList,
+  History,
 } from "lucide-react";
 import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
@@ -46,6 +48,7 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
     items: [
       { title: "Time Entries", url: "/time-entries", icon: Clock },
       { title: "Expenses", url: "/expenses", icon: DollarSign },
+      { title: "Form Tracking", url: "/form-tracking", icon: ClipboardList },
     ],
   },
   {
@@ -74,6 +77,7 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
     group: "Documents",
     items: [
       { title: "Forms", url: "/documents", icon: FileText },
+      { title: "Form History", url: "/form-history", icon: History },
     ],
   },
 ];

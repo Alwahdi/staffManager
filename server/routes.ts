@@ -7,7 +7,8 @@ import {
   insertExpenseSchema, 
   insertPTORequestSchema, 
   insertFundraisingEventSchema,
-  insertAnnualPlanItemSchema
+  insertAnnualPlanItemSchema,
+  insertFormSubmissionSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
@@ -448,6 +449,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting annual plan item:", error);
       res.status(500).json({ error: "Failed to delete annual plan item" });
+    }
+  });
+
+  app.get("/api/form-submissions", requireAuth, async (req, res) => {
+    try {
+      const { status, employeeId } = req.query;
+      let submissions;
+      if (status) {
+        submissions = await storage.getFormSubmissionsByStatus(status as string);
+      } else if (employeeId) {
+        submissions = await storage.getFormSubmissionsByEmployee(employeeId as string);
+      } else {
+        submissions = await storage.getFormSubmissions();
+      }
+      res.json(submissions);
+    } catch (error) {
+      console.error("Error fetching form submissions:", error);
+      res.status(500).json({ error: "Failed to fetch form submissions" });
+    }
+  });
+
+  app.get("/api/form-submissions/:id", requireAuth, async (req, res) => {
+    try {
+      const submission = await storage.getFormSubmission(req.params.id);
+      if (!submission) {
+        return res.status(404).json({ error: "Form submission not found" });
+      }
+      res.json(submission);
+    } catch (error) {
+      console.error("Error fetching form submission:", error);
+      res.status(500).json({ error: "Failed to fetch form submission" });
+    }
+  });
+
+  app.post("/api/form-submissions", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertFormSubmissionSchema.parse(req.body);
+      const submission = await storage.createFormSubmission(validatedData);
+      res.status(201).json(submission);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating form submission:", error);
+      res.status(500).json({ error: "Failed to create form submission" });
+    }
+  });
+
+  app.patch("/api/form-submissions/:id", requireAuth, async (req, res) => {
+    try {
+      const updateSchema = insertFormSubmissionSchema.partial();
+      const validatedData = updateSchema.parse(req.body);
+      const submission = await storage.updateFormSubmission(req.params.id, validatedData);
+      if (!submission) {
+        return res.status(404).json({ error: "Form submission not found" });
+      }
+      res.json(submission);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating form submission:", error);
+      res.status(500).json({ error: "Failed to update form submission" });
     }
   });
 

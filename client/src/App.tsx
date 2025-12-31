@@ -23,6 +23,8 @@ import TravelAuthorizationForm from "@/pages/forms/TravelAuthorizationForm";
 import PublicAssistanceForm from "@/pages/forms/PublicAssistanceForm";
 import VolunteerApplicationForm from "@/pages/forms/VolunteerApplicationForm";
 import CashCountForm from "@/pages/forms/CashCountForm";
+import FormTracking from "@/pages/FormTracking";
+import FormHistory from "@/pages/FormHistory";
 import Login from "@/pages/Login";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
@@ -63,6 +65,8 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/documents/public-assistance" component={PublicAssistanceForm} />
       <Route path="/documents/volunteer-application" component={VolunteerApplicationForm} />
       <Route path="/documents/cash-count" component={CashCountForm} />
+      <Route path="/form-tracking" component={FormTracking} />
+      <Route path="/form-history" component={FormHistory} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -98,6 +102,8 @@ function ManagerRouter() {
       <Route path="/documents/public-assistance" component={PublicAssistanceForm} />
       <Route path="/documents/volunteer-application" component={VolunteerApplicationForm} />
       <Route path="/documents/cash-count" component={CashCountForm} />
+      <Route path="/form-tracking" component={FormTracking} />
+      <Route path="/form-history" component={FormHistory} />
       <Route component={NotFound} />
     </Switch>
   );

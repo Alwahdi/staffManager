@@ -6,14 +6,24 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Send, CheckCircle, FileText } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function VacationLeaveForm() {
   const [employmentStatus, setEmploymentStatus] = useState("full-time");
   const [leaveType, setLeaveType] = useState<string[]>([]);
   const [otherReason, setOtherReason] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [employeeName, setEmployeeName] = useState("");
+  const [supervisor, setSupervisor] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [signature, setSignature] = useState("");
+  const [signatureDate, setSignatureDate] = useState("");
+  const { toast } = useToast();
 
   const handleLeaveTypeChange = (type: string, checked: boolean) => {
     if (checked) {
@@ -23,9 +33,44 @@ export default function VacationLeaveForm() {
     }
   };
 
+  const submitMutation = useMutation({
+    mutationFn: async (formData: Record<string, unknown>) => {
+      return apiRequest('/api/form-submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          formType: 'vacation_leave',
+          employeeName,
+          formData,
+          status: 'pending',
+        }),
+      });
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your form. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const formData = {
+      employeeName,
+      supervisor,
+      employmentStatus,
+      dateFrom,
+      dateTo,
+      leaveTypes: leaveType,
+      otherReason: leaveType.includes("other") ? otherReason : "",
+      signature,
+      signatureDate,
+    };
+    submitMutation.mutate(formData);
   };
 
   if (isSubmitted) {
@@ -86,11 +131,11 @@ export default function VacationLeaveForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="employeeName">Employee Name</Label>
-                <Input id="employeeName" placeholder="Enter your full name" required data-testid="input-employee-name" />
+                <Input id="employeeName" placeholder="Enter your full name" required data-testid="input-employee-name" value={employeeName} onChange={(e) => setEmployeeName(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="supervisorManager">Supervisor/Manager</Label>
-                <Input id="supervisorManager" placeholder="Enter supervisor name" required data-testid="input-supervisor" />
+                <Input id="supervisorManager" placeholder="Enter supervisor name" required data-testid="input-supervisor" value={supervisor} onChange={(e) => setSupervisor(e.target.value)} />
               </div>
             </div>
 
@@ -113,11 +158,11 @@ export default function VacationLeaveForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="dateFrom" className="text-sm text-muted-foreground">From</Label>
-                  <Input id="dateFrom" type="date" required data-testid="input-date-from" />
+                  <Input id="dateFrom" type="date" required data-testid="input-date-from" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="dateTo" className="text-sm text-muted-foreground">To</Label>
-                  <Input id="dateTo" type="date" required data-testid="input-date-to" />
+                  <Input id="dateTo" type="date" required data-testid="input-date-to" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
                 </div>
               </div>
             </div>
@@ -173,11 +218,11 @@ export default function VacationLeaveForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="employeeSignature">Employee Signature</Label>
-                <Input id="employeeSignature" placeholder="Type your name as signature" required data-testid="input-signature" />
+                <Input id="employeeSignature" placeholder="Type your name as signature" required data-testid="input-signature" value={signature} onChange={(e) => setSignature(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="signatureDate">Date</Label>
-                <Input id="signatureDate" type="date" required data-testid="input-date" />
+                <Input id="signatureDate" type="date" required data-testid="input-date" value={signatureDate} onChange={(e) => setSignatureDate(e.target.value)} />
               </div>
             </div>
 
@@ -238,9 +283,13 @@ export default function VacationLeaveForm() {
               <Link href="/documents">
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                <Send className="h-4 w-4 mr-2" />
-                Submit Request
+              <Button type="submit" data-testid="button-submit" disabled={submitMutation.isPending}>
+                {submitMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4 mr-2" />
+                )}
+                {submitMutation.isPending ? "Submitting..." : "Submit Request"}
               </Button>
             </div>
           </form>
