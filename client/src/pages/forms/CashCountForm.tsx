@@ -65,14 +65,11 @@ export default function CashCountForm() {
 
   const submitMutation = useMutation({
     mutationFn: async (formData: Record<string, unknown>) => {
-      return apiRequest('/api/form-submissions', {
-        method: 'POST',
-        body: JSON.stringify({
-          formType: 'cash_count',
-          employeeName: name1,
-          formData,
-          status: 'pending',
-        }),
+      return apiRequest('POST', '/api/form-submissions', {
+        formType: 'cash_count',
+        employeeName: name1,
+        formData,
+        status: 'pending',
       });
     },
     onSuccess: () => {

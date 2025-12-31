@@ -35,14 +35,11 @@ export default function VacationLeaveForm() {
 
   const submitMutation = useMutation({
     mutationFn: async (formData: Record<string, unknown>) => {
-      return apiRequest('/api/form-submissions', {
-        method: 'POST',
-        body: JSON.stringify({
-          formType: 'vacation_leave',
-          employeeName,
-          formData,
-          status: 'pending',
-        }),
+      return apiRequest('POST', '/api/form-submissions', {
+        formType: 'vacation_leave',
+        employeeName,
+        formData,
+        status: 'pending',
       });
     },
     onSuccess: () => {

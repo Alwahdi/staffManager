@@ -42,14 +42,11 @@ export default function PublicAssistanceForm() {
 
   const submitMutation = useMutation({
     mutationFn: async (formData: Record<string, unknown>) => {
-      return apiRequest('/api/form-submissions', {
-        method: 'POST',
-        body: JSON.stringify({
-          formType: 'public_assistance',
-          employeeName: applicantName,
-          formData,
-          status: 'pending',
-        }),
+      return apiRequest('POST', '/api/form-submissions', {
+        formType: 'public_assistance',
+        employeeName: applicantName,
+        formData,
+        status: 'pending',
       });
     },
     onSuccess: () => {

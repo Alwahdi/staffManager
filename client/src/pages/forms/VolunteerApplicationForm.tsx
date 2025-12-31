@@ -52,14 +52,11 @@ export default function VolunteerApplicationForm() {
 
   const submitMutation = useMutation({
     mutationFn: async (formData: Record<string, unknown>) => {
-      return apiRequest('/api/form-submissions', {
-        method: 'POST',
-        body: JSON.stringify({
-          formType: 'volunteer_application',
-          employeeName: volunteerName,
-          formData,
-          status: 'pending',
-        }),
+      return apiRequest('POST', '/api/form-submissions', {
+        formType: 'volunteer_application',
+        employeeName: volunteerName,
+        formData,
+        status: 'pending',
       });
     },
     onSuccess: () => {
