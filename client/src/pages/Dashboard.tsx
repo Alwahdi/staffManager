@@ -61,8 +61,11 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
   const isLoading = loadingEmployees || loadingTime || loadingExpenses || loadingPTO || loadingFundraising || loadingForms || loadingOutreach;
 
   const totalEmployees = employees.length;
-  const totalHoursLogged = timeEntries.reduce((sum, e) => sum + e.hours, 0);
-  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const totalTasksCompleted = timeEntries.filter(t => t.status === "approved").length +
+                              expenses.filter(e => e.status === "approved").length +
+                              formSubmissions.filter(f => f.status === "approved").length +
+                              ptoRequests.filter(p => p.status === "approved").length;
+  const totalExpenseSubmissions = expenses.length;
   const activePTORequests = ptoRequests.filter(p => p.status === "approved").length;
   const pendingApprovals = timeEntries.filter(t => t.status === "pending").length +
                           expenses.filter(e => e.status === "pending").length +
@@ -87,9 +90,9 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
 
     return {
       employees: regionEmployees.length,
-      hoursLogged: regionTimeEntries.reduce((sum, t) => sum + t.hours, 0),
-      expensesTotal: regionExpenses.reduce((sum, e) => sum + e.amount, 0),
-      ptoActive: regionPTO.filter(p => p.status === "approved").length,
+      timeEntryCount: regionTimeEntries.length,
+      expenseCount: regionExpenses.length,
+      ptoCount: regionPTO.length,
       pendingApprovals: regionTimeEntries.filter(t => t.status === "pending").length +
                        regionExpenses.filter(e => e.status === "pending").length +
                        regionPTO.filter(p => p.status === "pending").length,
@@ -241,15 +244,15 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
           </CardContent>
         </Card>
 
-        <Card data-testid="card-total-hours">
+        <Card data-testid="card-tasks-completed">
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-chart-2/10 rounded-md">
-                <Clock className="h-5 w-5 text-chart-2" />
+                <CheckCircle className="h-5 w-5 text-chart-2" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Hours Logged</p>
-                <p className="text-xl font-bold">{totalHoursLogged.toFixed(0)}</p>
+                <p className="text-xs text-muted-foreground">Tasks Done</p>
+                <p className="text-xl font-bold">{totalTasksCompleted}</p>
               </div>
             </div>
           </CardContent>
@@ -263,7 +266,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Expenses</p>
-                <p className="text-xl font-bold">${(totalExpenses/1000).toFixed(1)}k</p>
+                <p className="text-xl font-bold">{totalExpenseSubmissions}</p>
               </div>
             </div>
           </CardContent>
@@ -363,16 +366,16 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
                     </div>
                     <div className="grid grid-cols-4 gap-4 text-sm">
                       <div>
-                        <p className="text-muted-foreground text-xs">Hours</p>
-                        <p className="font-semibold">{stats.hoursLogged.toFixed(0)}</p>
+                        <p className="text-muted-foreground text-xs">Time Entries</p>
+                        <p className="font-semibold">{stats.timeEntryCount}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground text-xs">Expenses</p>
-                        <p className="font-semibold">${stats.expensesTotal.toLocaleString()}</p>
+                        <p className="font-semibold">{stats.expenseCount}</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground text-xs">Active PTO</p>
-                        <p className="font-semibold">{stats.ptoActive}</p>
+                        <p className="text-muted-foreground text-xs">PTO Requests</p>
+                        <p className="font-semibold">{stats.ptoCount}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground text-xs">Outreach</p>
@@ -454,8 +457,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
                   const empTimeEntries = timeEntries.filter(t => t.employeeId === employee.id);
                   const empExpenses = expenses.filter(e => e.employeeId === employee.id);
                   const empPTO = ptoRequests.filter(p => p.employeeId === employee.id);
-                  const totalHours = empTimeEntries.reduce((sum, t) => sum + t.hours, 0);
-                  const totalExpense = empExpenses.reduce((sum, e) => sum + e.amount, 0);
+                  const totalTasks = empTimeEntries.length + empExpenses.length;
 
                   return (
                     <div 
@@ -470,12 +472,12 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-xs">
                         <div>
-                          <p className="text-muted-foreground">Hours</p>
-                          <p className="font-semibold">{totalHours.toFixed(0)}</p>
+                          <p className="text-muted-foreground">Tasks</p>
+                          <p className="font-semibold">{totalTasks}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">Expenses</p>
-                          <p className="font-semibold">${totalExpense.toFixed(0)}</p>
+                          <p className="font-semibold">{empExpenses.length}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">PTO</p>
@@ -495,8 +497,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
                     const empTimeEntries = timeEntries.filter(t => t.employeeId === employee.id);
                     const empExpenses = expenses.filter(e => e.employeeId === employee.id);
                     const empPTO = ptoRequests.filter(p => p.employeeId === employee.id);
-                    const totalHours = empTimeEntries.reduce((sum, t) => sum + t.hours, 0);
-                    const totalExpense = empExpenses.reduce((sum, e) => sum + e.amount, 0);
+                    const totalTasks = empTimeEntries.length + empExpenses.length;
 
                     return (
                       <div 
@@ -510,12 +511,12 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-xs">
                           <div>
-                            <p className="text-muted-foreground">Hours</p>
-                            <p className="font-semibold">{totalHours.toFixed(0)}</p>
+                            <p className="text-muted-foreground">Tasks</p>
+                            <p className="font-semibold">{totalTasks}</p>
                           </div>
                           <div>
                             <p className="text-muted-foreground">Expenses</p>
-                            <p className="font-semibold">${totalExpense.toFixed(0)}</p>
+                            <p className="font-semibold">{empExpenses.length}</p>
                           </div>
                           <div>
                             <p className="text-muted-foreground">PTO Requests</p>
