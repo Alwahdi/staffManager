@@ -5,13 +5,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, Send, CheckCircle, FileText } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function VolunteerApplicationForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [volunteerName, setVolunteerName] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [zip, setZip] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [employer, setEmployer] = useState("");
+  const [position, setPosition] = useState("");
+  const [talents, setTalents] = useState("");
+  const [otherInterests, setOtherInterests] = useState("");
+  const [timeFrom, setTimeFrom] = useState("");
+  const [timeTo, setTimeTo] = useState("");
+  const [physicalLimitations, setPhysicalLimitations] = useState("");
+  const [emergencyContact, setEmergencyContact] = useState("");
+  const [applicantSignature, setApplicantSignature] = useState("");
+  const [applicantDate, setApplicantDate] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
   const [availableDays, setAvailableDays] = useState<string[]>([]);
+  const { toast } = useToast();
 
   const handleInterestChange = (interest: string, checked: boolean) => {
     if (checked) {
@@ -29,9 +50,54 @@ export default function VolunteerApplicationForm() {
     }
   };
 
+  const submitMutation = useMutation({
+    mutationFn: async (formData: Record<string, unknown>) => {
+      return apiRequest('/api/form-submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          formType: 'volunteer_application',
+          employeeName: volunteerName,
+          formData,
+          status: 'pending',
+        }),
+      });
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your application. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const formData = {
+      volunteerName,
+      address,
+      city,
+      state,
+      zip,
+      phone,
+      email,
+      employer,
+      position,
+      talents,
+      interests,
+      otherInterests: interests.includes("Others") ? otherInterests : "",
+      availableDays,
+      timeFrom,
+      timeTo,
+      physicalLimitations,
+      emergencyContact,
+      applicantSignature,
+      applicantDate,
+    };
+    submitMutation.mutate(formData);
   };
 
   if (isSubmitted) {
@@ -99,48 +165,106 @@ export default function VolunteerApplicationForm() {
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
-              <Input id="name" placeholder="Enter your full name" required data-testid="input-name" />
+              <Input 
+                id="name" 
+                placeholder="Enter your full name" 
+                required 
+                value={volunteerName}
+                onChange={(e) => setVolunteerName(e.target.value)}
+                data-testid="input-name" 
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="address">Address</Label>
-              <Input id="address" placeholder="Enter your street address" required data-testid="input-address" />
+              <Input 
+                id="address" 
+                placeholder="Enter your street address" 
+                required 
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                data-testid="input-address" 
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="city">City</Label>
-                <Input id="city" placeholder="City" data-testid="input-city" />
+                <Input 
+                  id="city" 
+                  placeholder="City" 
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  data-testid="input-city" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="state">State</Label>
-                <Input id="state" placeholder="State" data-testid="input-state" />
+                <Input 
+                  id="state" 
+                  placeholder="State" 
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  data-testid="input-state" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="zip">Zip</Label>
-                <Input id="zip" placeholder="Zip code" data-testid="input-zip" />
+                <Input 
+                  id="zip" 
+                  placeholder="Zip code" 
+                  value={zip}
+                  onChange={(e) => setZip(e.target.value)}
+                  data-testid="input-zip" 
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone</Label>
-                <Input id="phone" type="tel" placeholder="Your phone number" data-testid="input-phone" />
+                <Input 
+                  id="phone" 
+                  type="tel" 
+                  placeholder="Your phone number" 
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  data-testid="input-phone" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" placeholder="Your email address" data-testid="input-email" />
+                <Input 
+                  id="email" 
+                  type="email" 
+                  placeholder="Your email address" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  data-testid="input-email" 
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="employer">Employer</Label>
-                <Input id="employer" placeholder="Current employer" data-testid="input-employer" />
+                <Input 
+                  id="employer" 
+                  placeholder="Current employer" 
+                  value={employer}
+                  onChange={(e) => setEmployer(e.target.value)}
+                  data-testid="input-employer" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="position">Position</Label>
-                <Input id="position" placeholder="Your position" data-testid="input-position" />
+                <Input 
+                  id="position" 
+                  placeholder="Your position" 
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                  data-testid="input-position" 
+                />
               </div>
             </div>
 
@@ -150,6 +274,8 @@ export default function VolunteerApplicationForm() {
                 id="talents" 
                 placeholder="Describe your skills and talents..."
                 className="min-h-20"
+                value={talents}
+                onChange={(e) => setTalents(e.target.value)}
                 data-testid="input-talents"
               />
             </div>
@@ -180,6 +306,8 @@ export default function VolunteerApplicationForm() {
                     placeholder="Specify other interests"
                     className="flex-1"
                     disabled={!interests.includes("Others")}
+                    value={otherInterests}
+                    onChange={(e) => setOtherInterests(e.target.value)}
                     data-testid="input-other-interests"
                   />
                 </div>
@@ -206,22 +334,46 @@ export default function VolunteerApplicationForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="timeFrom">Times available: From</Label>
-                <Input id="timeFrom" type="time" data-testid="input-time-from" />
+                <Input 
+                  id="timeFrom" 
+                  type="time" 
+                  value={timeFrom}
+                  onChange={(e) => setTimeFrom(e.target.value)}
+                  data-testid="input-time-from" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="timeTo">To</Label>
-                <Input id="timeTo" type="time" data-testid="input-time-to" />
+                <Input 
+                  id="timeTo" 
+                  type="time" 
+                  value={timeTo}
+                  onChange={(e) => setTimeTo(e.target.value)}
+                  data-testid="input-time-to" 
+                />
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="physicalLimitations">Any physical limitations?</Label>
-              <Input id="physicalLimitations" placeholder="Describe any limitations, or leave blank if none" data-testid="input-limitations" />
+              <Input 
+                id="physicalLimitations" 
+                placeholder="Describe any limitations, or leave blank if none" 
+                value={physicalLimitations}
+                onChange={(e) => setPhysicalLimitations(e.target.value)}
+                data-testid="input-limitations" 
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="emergencyContact">In case of emergency contact</Label>
-              <Input id="emergencyContact" placeholder="Name and phone number" data-testid="input-emergency" />
+              <Input 
+                id="emergencyContact" 
+                placeholder="Name and phone number" 
+                value={emergencyContact}
+                onChange={(e) => setEmergencyContact(e.target.value)}
+                data-testid="input-emergency" 
+              />
             </div>
 
             <div className="bg-muted p-4 rounded-md text-sm italic">
@@ -238,11 +390,25 @@ export default function VolunteerApplicationForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="applicantSignature">Signature (Applicant)</Label>
-                <Input id="applicantSignature" placeholder="Type your name as signature" required data-testid="input-applicant-signature" />
+                <Input 
+                  id="applicantSignature" 
+                  placeholder="Type your name as signature" 
+                  required 
+                  value={applicantSignature}
+                  onChange={(e) => setApplicantSignature(e.target.value)}
+                  data-testid="input-applicant-signature" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="applicantDate">Date</Label>
-                <Input id="applicantDate" type="date" required data-testid="input-applicant-date" />
+                <Input 
+                  id="applicantDate" 
+                  type="date" 
+                  required 
+                  value={applicantDate}
+                  onChange={(e) => setApplicantDate(e.target.value)}
+                  data-testid="input-applicant-date" 
+                />
               </div>
             </div>
 
@@ -264,9 +430,18 @@ export default function VolunteerApplicationForm() {
               <Link href="/documents">
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                <Send className="h-4 w-4 mr-2" />
-                Submit Application
+              <Button type="submit" disabled={submitMutation.isPending} data-testid="button-submit">
+                {submitMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Submit Application
+                  </>
+                )}
               </Button>
             </div>
           </form>

@@ -3,11 +3,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Send, CheckCircle, FileText } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function CashCountForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [date, setDate] = useState("");
+  const [masjidPlace, setMasjidPlace] = useState("");
+  const [address, setAddress] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [name1, setName1] = useState("");
+  const [signature1, setSignature1] = useState("");
+  const [name2, setName2] = useState("");
+  const [signature2, setSignature2] = useState("");
   const [bills, setBills] = useState({
     ones: "",
     fives: "",
@@ -23,6 +35,7 @@ export default function CashCountForm() {
   const [zelle, setZelle] = useState({ count: "", total: "" });
   const [online, setOnline] = useState("");
   const [uncollectedPromises, setUncollectedPromises] = useState("");
+  const { toast } = useToast();
 
   const calculateBillAmount = (denomination: number, quantity: string) => {
     return denomination * (parseInt(quantity) || 0);
@@ -50,9 +63,52 @@ export default function CashCountForm() {
     setBills(prev => ({ ...prev, [denomination]: value }));
   };
 
+  const submitMutation = useMutation({
+    mutationFn: async (formData: Record<string, unknown>) => {
+      return apiRequest('/api/form-submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          formType: 'cash_count',
+          employeeName: name1,
+          formData,
+          status: 'pending',
+        }),
+      });
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your form. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const formData = {
+      date,
+      masjidPlace,
+      address,
+      contactPhone,
+      purpose,
+      bills,
+      totalCash: calculateTotalCash(),
+      checks,
+      pledges,
+      uncollectedPledges,
+      square,
+      zelle,
+      online,
+      fundraiseTotal: calculateFundraiseTotal(),
+      uncollectedPromises,
+      counter1: { name: name1, signature: signature1 },
+      counter2: { name: name2, signature: signature2 },
+    };
+    submitMutation.mutate(formData);
   };
 
   if (isSubmitted) {
@@ -106,28 +162,61 @@ export default function CashCountForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="date">Date</Label>
-                <Input id="date" type="date" required data-testid="input-date" />
+                <Input 
+                  id="date" 
+                  type="date" 
+                  required 
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  data-testid="input-date" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="masjidPlace">Name of Masjid/Place</Label>
-                <Input id="masjidPlace" placeholder="Enter location name" required data-testid="input-masjid" />
+                <Input 
+                  id="masjidPlace" 
+                  placeholder="Enter location name" 
+                  required 
+                  value={masjidPlace}
+                  onChange={(e) => setMasjidPlace(e.target.value)}
+                  data-testid="input-masjid" 
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="address">Address, City, State</Label>
-                <Input id="address" placeholder="Full address" data-testid="input-address" />
+                <Input 
+                  id="address" 
+                  placeholder="Full address" 
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  data-testid="input-address" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="contactPhone">Event Contact & Phone</Label>
-                <Input id="contactPhone" placeholder="Contact name and phone" data-testid="input-contact" />
+                <Input 
+                  id="contactPhone" 
+                  placeholder="Contact name and phone" 
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  data-testid="input-contact" 
+                />
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="purpose">Purpose of Fundraising</Label>
-              <Input id="purpose" placeholder="Describe the purpose" required data-testid="input-purpose" />
+              <Input 
+                id="purpose" 
+                placeholder="Describe the purpose" 
+                required 
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value)}
+                data-testid="input-purpose" 
+              />
             </div>
 
             <div className="border rounded-md p-4 space-y-4">
@@ -344,21 +433,49 @@ export default function CashCountForm() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name1">Name</Label>
-                  <Input id="name1" placeholder="First counter name" required data-testid="input-name1" />
+                  <Input 
+                    id="name1" 
+                    placeholder="First counter name" 
+                    required 
+                    value={name1}
+                    onChange={(e) => setName1(e.target.value)}
+                    data-testid="input-name1" 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signature1">Signature</Label>
-                  <Input id="signature1" placeholder="Type name as signature" required data-testid="input-signature1" />
+                  <Input 
+                    id="signature1" 
+                    placeholder="Type name as signature" 
+                    required 
+                    value={signature1}
+                    onChange={(e) => setSignature1(e.target.value)}
+                    data-testid="input-signature1" 
+                  />
                 </div>
               </div>
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name2">Name</Label>
-                  <Input id="name2" placeholder="Second counter name" required data-testid="input-name2" />
+                  <Input 
+                    id="name2" 
+                    placeholder="Second counter name" 
+                    required 
+                    value={name2}
+                    onChange={(e) => setName2(e.target.value)}
+                    data-testid="input-name2" 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signature2">Signature</Label>
-                  <Input id="signature2" placeholder="Type name as signature" required data-testid="input-signature2" />
+                  <Input 
+                    id="signature2" 
+                    placeholder="Type name as signature" 
+                    required 
+                    value={signature2}
+                    onChange={(e) => setSignature2(e.target.value)}
+                    data-testid="input-signature2" 
+                  />
                 </div>
               </div>
             </div>
@@ -371,9 +488,18 @@ export default function CashCountForm() {
               <Link href="/documents">
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                <Send className="h-4 w-4 mr-2" />
-                Submit Cash Count
+              <Button type="submit" disabled={submitMutation.isPending} data-testid="button-submit">
+                {submitMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Submit Cash Count
+                  </>
+                )}
               </Button>
             </div>
           </form>

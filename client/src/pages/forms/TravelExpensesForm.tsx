@@ -4,11 +4,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Send, CheckCircle, FileText } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function TravelExpensesForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [employeeName, setEmployeeName] = useState("");
+  const [event, setEvent] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [travelDatesFrom, setTravelDatesFrom] = useState("");
+  const [travelDatesTo, setTravelDatesTo] = useState("");
+  const [signature, setSignature] = useState("");
+  const [signatureDate, setSignatureDate] = useState("");
   const [expenses, setExpenses] = useState({
     travelTickets: "",
     cabFare: "",
@@ -17,6 +28,7 @@ export default function TravelExpensesForm() {
     phone: "",
     miscellaneous: "",
   });
+  const { toast } = useToast();
 
   const calculateTotal = () => {
     return Object.values(expenses).reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
@@ -26,9 +38,45 @@ export default function TravelExpensesForm() {
     setExpenses(prev => ({ ...prev, [field]: value }));
   };
 
+  const submitMutation = useMutation({
+    mutationFn: async (formData: Record<string, unknown>) => {
+      return apiRequest('/api/form-submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          formType: 'travel_expenses',
+          employeeName,
+          formData,
+          status: 'pending',
+        }),
+      });
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your form. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const formData = {
+      employeeName,
+      event,
+      phone,
+      city,
+      travelDatesFrom,
+      travelDatesTo,
+      expenses,
+      totalExpenses: calculateTotal(),
+      signature,
+      signatureDate,
+    };
+    submitMutation.mutate(formData);
   };
 
   if (isSubmitted) {
@@ -88,22 +136,49 @@ export default function TravelExpensesForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" placeholder="Enter your full name" required data-testid="input-name" />
+                <Input 
+                  id="name" 
+                  placeholder="Enter your full name" 
+                  required 
+                  value={employeeName}
+                  onChange={(e) => setEmployeeName(e.target.value)}
+                  data-testid="input-name" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="event">Event</Label>
-                <Input id="event" placeholder="Event name" required data-testid="input-event" />
+                <Input 
+                  id="event" 
+                  placeholder="Event name" 
+                  required 
+                  value={event}
+                  onChange={(e) => setEvent(e.target.value)}
+                  data-testid="input-event" 
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone</Label>
-                <Input id="phone" type="tel" placeholder="Your phone number" data-testid="input-phone" />
+                <Input 
+                  id="phone" 
+                  type="tel" 
+                  placeholder="Your phone number" 
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  data-testid="input-phone" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="city">City</Label>
-                <Input id="city" placeholder="City" data-testid="input-city" />
+                <Input 
+                  id="city" 
+                  placeholder="City" 
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  data-testid="input-city" 
+                />
               </div>
             </div>
 
@@ -113,11 +188,23 @@ export default function TravelExpensesForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="travelDatesFrom">Travel Dates From</Label>
-                  <Input id="travelDatesFrom" type="date" data-testid="input-travel-from" />
+                  <Input 
+                    id="travelDatesFrom" 
+                    type="date" 
+                    value={travelDatesFrom}
+                    onChange={(e) => setTravelDatesFrom(e.target.value)}
+                    data-testid="input-travel-from" 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="travelDatesTo">To</Label>
-                  <Input id="travelDatesTo" type="date" data-testid="input-travel-to" />
+                  <Input 
+                    id="travelDatesTo" 
+                    type="date" 
+                    value={travelDatesTo}
+                    onChange={(e) => setTravelDatesTo(e.target.value)}
+                    data-testid="input-travel-to" 
+                  />
                 </div>
               </div>
             </div>
@@ -221,11 +308,25 @@ export default function TravelExpensesForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="signature">Signature</Label>
-                <Input id="signature" placeholder="Type your name as signature" required data-testid="input-signature" />
+                <Input 
+                  id="signature" 
+                  placeholder="Type your name as signature" 
+                  required 
+                  value={signature}
+                  onChange={(e) => setSignature(e.target.value)}
+                  data-testid="input-signature" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="signatureDate">Date</Label>
-                <Input id="signatureDate" type="date" required data-testid="input-date" />
+                <Input 
+                  id="signatureDate" 
+                  type="date" 
+                  required 
+                  value={signatureDate}
+                  onChange={(e) => setSignatureDate(e.target.value)}
+                  data-testid="input-date" 
+                />
               </div>
             </div>
 
@@ -251,9 +352,18 @@ export default function TravelExpensesForm() {
               <Link href="/documents">
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                <Send className="h-4 w-4 mr-2" />
-                Submit Form
+              <Button type="submit" disabled={submitMutation.isPending} data-testid="button-submit">
+                {submitMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Submit Form
+                  </>
+                )}
               </Button>
             </div>
           </form>

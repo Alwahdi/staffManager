@@ -6,14 +6,31 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Send, ExternalLink, CheckCircle, FileText } from "lucide-react";
+import { ArrowLeft, Send, ExternalLink, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function PublicAssistanceForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [applicantName, setApplicantName] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [children, setChildren] = useState("");
+  const [occupation, setOccupation] = useState("");
+  const [affordableHousing, setAffordableHousing] = useState("");
+  const [otherIncome, setOtherIncome] = useState("");
+  const [referenceName, setReferenceName] = useState("");
+  const [referencePhone, setReferencePhone] = useState("");
+  const [needDescription, setNeedDescription] = useState("");
+  const [applicantSignature, setApplicantSignature] = useState("");
+  const [applicantDate, setApplicantDate] = useState("");
   const [maritalStatus, setMaritalStatus] = useState("");
   const [workStatus, setWorkStatus] = useState("");
   const [incomeSource, setIncomeSource] = useState<string[]>([]);
+  const { toast } = useToast();
 
   const handleIncomeChange = (source: string, checked: boolean) => {
     if (checked) {
@@ -23,9 +40,51 @@ export default function PublicAssistanceForm() {
     }
   };
 
+  const submitMutation = useMutation({
+    mutationFn: async (formData: Record<string, unknown>) => {
+      return apiRequest('/api/form-submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          formType: 'public_assistance',
+          employeeName: applicantName,
+          formData,
+          status: 'pending',
+        }),
+      });
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your application. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const formData = {
+      applicantName,
+      address,
+      phone,
+      email,
+      maritalStatus,
+      children,
+      occupation,
+      workStatus,
+      incomeSource,
+      affordableHousing,
+      otherIncome,
+      referenceName,
+      referencePhone,
+      needDescription,
+      applicantSignature,
+      applicantDate,
+    };
+    submitMutation.mutate(formData);
   };
 
   if (isSubmitted) {
@@ -78,22 +137,50 @@ export default function PublicAssistanceForm() {
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
-              <Input id="name" placeholder="Enter your full name" required data-testid="input-name" />
+              <Input 
+                id="name" 
+                placeholder="Enter your full name" 
+                required 
+                value={applicantName}
+                onChange={(e) => setApplicantName(e.target.value)}
+                data-testid="input-name" 
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="address">Address</Label>
-              <Input id="address" placeholder="Enter your full address" required data-testid="input-address" />
+              <Input 
+                id="address" 
+                placeholder="Enter your full address" 
+                required 
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                data-testid="input-address" 
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone</Label>
-                <Input id="phone" type="tel" placeholder="Your phone number" data-testid="input-phone" />
+                <Input 
+                  id="phone" 
+                  type="tel" 
+                  placeholder="Your phone number" 
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  data-testid="input-phone" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" placeholder="Your email address" data-testid="input-email" />
+                <Input 
+                  id="email" 
+                  type="email" 
+                  placeholder="Your email address" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  data-testid="input-email" 
+                />
               </div>
             </div>
 
@@ -111,12 +198,26 @@ export default function PublicAssistanceForm() {
 
             <div className="space-y-2">
               <Label htmlFor="children">Number of Children</Label>
-              <Input id="children" type="number" min="0" placeholder="0" data-testid="input-children" />
+              <Input 
+                id="children" 
+                type="number" 
+                min="0" 
+                placeholder="0" 
+                value={children}
+                onChange={(e) => setChildren(e.target.value)}
+                data-testid="input-children" 
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="occupation">Occupation</Label>
-              <Input id="occupation" placeholder="Your occupation" data-testid="input-occupation" />
+              <Input 
+                id="occupation" 
+                placeholder="Your occupation" 
+                value={occupation}
+                onChange={(e) => setOccupation(e.target.value)}
+                data-testid="input-occupation" 
+              />
             </div>
 
             <div className="space-y-3">
@@ -153,22 +254,47 @@ export default function PublicAssistanceForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="affordableHousing">Affordable Housing</Label>
-                <Input id="affordableHousing" placeholder="Housing information" data-testid="input-housing" />
+                <Input 
+                  id="affordableHousing" 
+                  placeholder="Housing information" 
+                  value={affordableHousing}
+                  onChange={(e) => setAffordableHousing(e.target.value)}
+                  data-testid="input-housing" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="otherIncome">Other Sources of Income</Label>
-                <Input id="otherIncome" placeholder="Other income sources" data-testid="input-other-income" />
+                <Input 
+                  id="otherIncome" 
+                  placeholder="Other income sources" 
+                  value={otherIncome}
+                  onChange={(e) => setOtherIncome(e.target.value)}
+                  data-testid="input-other-income" 
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="referenceName">Reference: Name</Label>
-                <Input id="referenceName" placeholder="Reference name" data-testid="input-reference-name" />
+                <Input 
+                  id="referenceName" 
+                  placeholder="Reference name" 
+                  value={referenceName}
+                  onChange={(e) => setReferenceName(e.target.value)}
+                  data-testid="input-reference-name" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="referencePhone">Phone</Label>
-                <Input id="referencePhone" type="tel" placeholder="Reference phone" data-testid="input-reference-phone" />
+                <Input 
+                  id="referencePhone" 
+                  type="tel" 
+                  placeholder="Reference phone" 
+                  value={referencePhone}
+                  onChange={(e) => setReferencePhone(e.target.value)}
+                  data-testid="input-reference-phone" 
+                />
               </div>
             </div>
 
@@ -179,6 +305,8 @@ export default function PublicAssistanceForm() {
                 placeholder="Please describe your situation and need for assistance in detail..."
                 className="min-h-32"
                 required
+                value={needDescription}
+                onChange={(e) => setNeedDescription(e.target.value)}
                 data-testid="input-need-description"
               />
             </div>
@@ -222,11 +350,25 @@ export default function PublicAssistanceForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="applicantSignature">Signature of Applicant</Label>
-                <Input id="applicantSignature" placeholder="Type your name as signature" required data-testid="input-applicant-signature" />
+                <Input 
+                  id="applicantSignature" 
+                  placeholder="Type your name as signature" 
+                  required 
+                  value={applicantSignature}
+                  onChange={(e) => setApplicantSignature(e.target.value)}
+                  data-testid="input-applicant-signature" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="applicantDate">Date</Label>
-                <Input id="applicantDate" type="date" required data-testid="input-applicant-date" />
+                <Input 
+                  id="applicantDate" 
+                  type="date" 
+                  required 
+                  value={applicantDate}
+                  onChange={(e) => setApplicantDate(e.target.value)}
+                  data-testid="input-applicant-date" 
+                />
               </div>
             </div>
 
@@ -248,9 +390,18 @@ export default function PublicAssistanceForm() {
               <Link href="/documents">
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                <Send className="h-4 w-4 mr-2" />
-                Submit Application
+              <Button type="submit" disabled={submitMutation.isPending} data-testid="button-submit">
+                {submitMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Submit Application
+                  </>
+                )}
               </Button>
             </div>
           </form>

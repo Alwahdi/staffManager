@@ -6,8 +6,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Send, CheckCircle, FileText } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface ExpenseItem {
   name: string;
@@ -17,6 +20,13 @@ interface ExpenseItem {
 
 export default function TravelAuthorizationForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [employeeName, setEmployeeName] = useState("");
+  const [departureDate, setDepartureDate] = useState("");
+  const [destination, setDestination] = useState("");
+  const [returnDate, setReturnDate] = useState("");
+  const [explanation, setExplanation] = useState("");
+  const [employeeSignature, setEmployeeSignature] = useState("");
+  const [employeeDate, setEmployeeDate] = useState("");
   const [businessPurpose, setBusinessPurpose] = useState<string[]>([]);
   const [expenses, setExpenses] = useState<Record<string, ExpenseItem>>({
     airfare: { name: "Airfare", paymentMethod: "", estimatedCost: "" },
@@ -28,6 +38,7 @@ export default function TravelAuthorizationForm() {
     registrationFee: { name: "Registration Fee", paymentMethod: "", estimatedCost: "" },
     otherExpenses: { name: "Other Expenses", paymentMethod: "", estimatedCost: "" },
   });
+  const { toast } = useToast();
 
   const handlePurposeChange = (purpose: string, checked: boolean) => {
     if (checked) {
@@ -48,9 +59,45 @@ export default function TravelAuthorizationForm() {
     return Object.values(expenses).reduce((sum, exp) => sum + (parseFloat(exp.estimatedCost) || 0), 0);
   };
 
+  const submitMutation = useMutation({
+    mutationFn: async (formData: Record<string, unknown>) => {
+      return apiRequest('/api/form-submissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          formType: 'travel_authorization',
+          employeeName,
+          formData,
+          status: 'pending',
+        }),
+      });
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Submission Failed",
+        description: "There was an error submitting your form. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const formData = {
+      employeeName,
+      departureDate,
+      destination,
+      returnDate,
+      businessPurpose,
+      explanation,
+      expenses,
+      totalEstimatedCosts: calculateTotal(),
+      employeeSignature,
+      employeeDate,
+    };
+    submitMutation.mutate(formData);
   };
 
   const paymentMethods = ["Employee Reimb.", "Dept. Prepaid", "Third-Party"];
@@ -106,22 +153,50 @@ export default function TravelAuthorizationForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="employeeName">Employee Name</Label>
-                <Input id="employeeName" placeholder="Enter your full name" required data-testid="input-employee-name" />
+                <Input 
+                  id="employeeName" 
+                  placeholder="Enter your full name" 
+                  required 
+                  value={employeeName}
+                  onChange={(e) => setEmployeeName(e.target.value)}
+                  data-testid="input-employee-name" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="departureDate">Departure Date</Label>
-                <Input id="departureDate" type="date" required data-testid="input-departure-date" />
+                <Input 
+                  id="departureDate" 
+                  type="date" 
+                  required 
+                  value={departureDate}
+                  onChange={(e) => setDepartureDate(e.target.value)}
+                  data-testid="input-departure-date" 
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="destination">Destination (City, State/Country)</Label>
-                <Input id="destination" placeholder="Enter destination" required data-testid="input-destination" />
+                <Input 
+                  id="destination" 
+                  placeholder="Enter destination" 
+                  required 
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                  data-testid="input-destination" 
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="returnDate">Return Date</Label>
-                <Input id="returnDate" type="date" required data-testid="input-return-date" />
+                <Input 
+                  id="returnDate" 
+                  type="date" 
+                  required 
+                  value={returnDate}
+                  onChange={(e) => setReturnDate(e.target.value)}
+                  data-testid="input-return-date" 
+                />
               </div>
             </div>
 
@@ -148,6 +223,8 @@ export default function TravelAuthorizationForm() {
                 id="explanation" 
                 placeholder="Describe the purpose and details of this travel..."
                 className="min-h-24"
+                value={explanation}
+                onChange={(e) => setExplanation(e.target.value)}
                 data-testid="input-explanation"
               />
             </div>
@@ -213,11 +290,25 @@ export default function TravelAuthorizationForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="employeeSignature">Signature</Label>
-                  <Input id="employeeSignature" placeholder="Type your name as signature" required data-testid="input-employee-signature" />
+                  <Input 
+                    id="employeeSignature" 
+                    placeholder="Type your name as signature" 
+                    required 
+                    value={employeeSignature}
+                    onChange={(e) => setEmployeeSignature(e.target.value)}
+                    data-testid="input-employee-signature" 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="employeeDate">Date</Label>
-                  <Input id="employeeDate" type="date" required data-testid="input-employee-date" />
+                  <Input 
+                    id="employeeDate" 
+                    type="date" 
+                    required 
+                    value={employeeDate}
+                    onChange={(e) => setEmployeeDate(e.target.value)}
+                    data-testid="input-employee-date" 
+                  />
                 </div>
               </div>
             </div>
@@ -244,9 +335,18 @@ export default function TravelAuthorizationForm() {
               <Link href="/documents">
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                <Send className="h-4 w-4 mr-2" />
-                Submit Authorization
+              <Button type="submit" disabled={submitMutation.isPending} data-testid="button-submit">
+                {submitMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Submit Authorization
+                  </>
+                )}
               </Button>
             </div>
           </form>
