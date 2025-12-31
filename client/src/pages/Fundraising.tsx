@@ -3,7 +3,7 @@ import { DashboardFilters } from "@/components/DashboardFilters";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Target, Calendar, TrendingUp, CheckCircle, Eye, Heart, MapPin, Users, DollarSign } from "lucide-react";
+import { Plus, Target, Calendar, TrendingUp, CheckCircle, Eye, Heart, MapPin, Users, DollarSign, Loader2 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -18,21 +18,43 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { FundraisingEvent } from "@shared/schema";
 
-interface FundraisingEvent {
-  id: string;
-  type: string;
-  date: Date;
-  guest?: string;
-  venue: string;
-  speaker?: string;
-  goal: number;
-  collected?: number;
-  comment?: string;
-  hasDocuments?: boolean;
-  status: "pending" | "approved" | "revision" | "rejected";
-  submittedBy?: string;
-}
+const EVENT_TYPES = [
+  { value: "major_donors", label: "Major Donors, Personal visit, Drs, Professionals etc" },
+  { value: "fundraising_dinner", label: "Fundraising Dinner events" },
+  { value: "quran_night", label: "Quran Night Fundraising" },
+  { value: "masjids_friday_fundraising", label: "Masjids Friday fundraising" },
+  { value: "ramadan_friday", label: "Ramadan Friday" },
+  { value: "ramadan_taraweeh", label: "Ramadan Taraweeh" },
+  { value: "ramadan_iftar", label: "Ramadan Iftar Fundraising" },
+  { value: "orphans_sponsorship", label: "Orphans Sponsorship" },
+  { value: "emergency_fundraising", label: "Emergency fundraising for others" },
+  { value: "zakah_sadaqah", label: "Zakah, & Sadaqah from Mosques" },
+  { value: "zakatul_fitr", label: "Zakatul Fitr from Mosques" },
+  { value: "online_donation", label: "Online Donation" },
+  { value: "special_projects", label: "Special Projects Hamlah" },
+  { value: "solicit_sponsorship", label: "Solicit sponsorship for events" },
+  { value: "masjid_outreach", label: "Reach out to masjids via call, email, text etc" },
+  { value: "personal_visit_masjids", label: "Personal Visit to Masjids" },
+  { value: "recruit_volunteers", label: "Recruit new volunteers" },
+  { value: "key_people_outreach", label: "Reach out to key people" },
+  { value: "create_team", label: "Create team to help in Fundraising" },
+  { value: "attend_workshop", label: "Attend Workshop" },
+  { value: "donors_appreciation", label: "Donors appreciation and updates" },
+  { value: "volunteer_event", label: "Conduct event to attract volunteers" },
+  { value: "imams_meeting", label: "Imams Meeting, Amja, Convention, conference, events" },
+  { value: "sisters_campaign", label: "Sisters campaign" },
+  { value: "youth_msa", label: "Youth, MSA, student Camping" },
+  { value: "company_visits", label: "Visit with companies" },
+  { value: "deliver_khutbah", label: "Deliver Khutbah for other region" },
+  { value: "other_region_events", label: "Perform Fundraising events for other regions" },
+  { value: "training_workshop", label: "Conduct training workshop" },
+  { value: "expand_offices", label: "Establish and expand new offices" },
+  { value: "other", label: "Others" },
+];
 
 interface FundraisingProps {
   isManager?: boolean;
@@ -44,46 +66,57 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
   const [viewEvent, setViewEvent] = useState<FundraisingEvent | null>(null);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
 
-  const [events, setEvents] = useState<FundraisingEvent[]>([
-    {
-      id: "1",
-      type: "Annual Dinner",
-      date: new Date(2025, 11, 15),
-      guest: "Community Leaders",
-      venue: "Grand Ballroom, Downtown Hotel",
-      speaker: "Sheikh Ahmad Al-Farsi",
-      goal: 50000,
-      collected: 32500,
-      comment: "Annual charity dinner with live auction",
-      hasDocuments: true,
-      status: "approved",
-      submittedBy: "Ahmed Hassan",
+  const [formData, setFormData] = useState({
+    type: "",
+    date: "",
+    goal: "",
+    venue: "",
+    speaker: "",
+    guest: "",
+    comment: "",
+  });
+
+  const { data: events = [], isLoading } = useQuery<FundraisingEvent[]>({
+    queryKey: ["/api/fundraising-events"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      return apiRequest("POST", "/api/fundraising-events", {
+        type: data.type,
+        date: data.date,
+        goal: parseFloat(data.goal),
+        venue: data.venue,
+        speaker: data.speaker || null,
+        guest: data.guest || null,
+        comment: data.comment || null,
+      });
     },
-    {
-      id: "2",
-      type: "Ramadan Iftar",
-      date: new Date(2025, 2, 10),
-      venue: "Islamic Center Main Hall",
-      speaker: "Imam Mohammed Ali",
-      goal: 25000,
-      collected: 25000,
-      hasDocuments: true,
-      status: "approved",
-      submittedBy: "Fatima Ahmed",
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/fundraising-events"] });
+      toast({
+        title: "Event Created",
+        description: "Your fundraising event has been submitted for approval.",
+      });
+      setIsEventDialogOpen(false);
+      setFormData({
+        type: "",
+        date: "",
+        goal: "",
+        venue: "",
+        speaker: "",
+        guest: "",
+        comment: "",
+      });
     },
-    {
-      id: "3",
-      type: "Emergency Relief",
-      date: new Date(2025, 10, 20),
-      venue: "Online / Virtual",
-      goal: 100000,
-      collected: 78000,
-      comment: "Emergency relief fund for disaster victims",
-      hasDocuments: false,
-      status: "pending",
-      submittedBy: "Omar Ibrahim",
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create event. Please try again.",
+        variant: "destructive",
+      });
     },
-  ]);
+  });
 
   const handleView = (event: FundraisingEvent) => {
     setViewEvent(event);
@@ -92,20 +125,28 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Event Submitted",
-      description: "Your fundraising event has been submitted for approval.",
-    });
-    setIsEventDialogOpen(false);
+    if (!formData.type || !formData.date || !formData.goal || !formData.venue) {
+      toast({
+        title: "Missing Fields",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+    createMutation.mutate(formData);
   };
 
-  const totalGoal = events.reduce((sum, e) => sum + e.goal, 0);
+  const getEventTypeLabel = (value: string) => {
+    return EVENT_TYPES.find(t => t.value === value)?.label || value;
+  };
+
+  const totalGoal = events.reduce((sum, e) => sum + (e.goal || 0), 0);
   const totalCollected = events.reduce((sum, e) => sum + (e.collected || 0), 0);
   const overallProgress = totalGoal > 0 ? (totalCollected / totalGoal) * 100 : 0;
-  const completedEvents = events.filter(e => (e.collected || 0) >= e.goal).length;
-  const activeEvents = events.filter(e => (e.collected || 0) < e.goal).length;
+  const completedEvents = events.filter(e => (e.collected || 0) >= (e.goal || 0)).length;
+  const activeEvents = events.filter(e => (e.collected || 0) < (e.goal || 0)).length;
 
-  const statusColors = {
+  const statusColors: Record<string, string> = {
     pending: "bg-chart-4 text-white",
     approved: "bg-chart-2 text-white",
     revision: "bg-yellow-500 text-white",
@@ -114,7 +155,7 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold mb-2">Fundraising Events</h1>
           <p className="text-muted-foreground">Manage and track fundraising events</p>
@@ -132,75 +173,92 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="eventType">Event Type</Label>
-                <Select>
+                <Label htmlFor="eventType">Event Type *</Label>
+                <Select value={formData.type} onValueChange={(v) => setFormData({ ...formData, type: v })}>
                   <SelectTrigger data-testid="select-event-type">
                     <SelectValue placeholder="Select event type" />
                   </SelectTrigger>
                   <SelectContent className="max-h-[300px]">
-                    <SelectItem value="major_donors">Major Donors, Personal visit, Drs, Professionals etc</SelectItem>
-                    <SelectItem value="fundraising_dinner">Fundraising Dinner events</SelectItem>
-                    <SelectItem value="quran_night">Quran Night Fundraising</SelectItem>
-                    <SelectItem value="masjids_friday_fundraising">Masjids Friday fundraising</SelectItem>
-                    <SelectItem value="ramadan_friday">Ramadan Friday</SelectItem>
-                    <SelectItem value="ramadan_taraweeh">Ramadan Taraweeh</SelectItem>
-                    <SelectItem value="ramadan_iftar">Ramadan Iftar Fundraising</SelectItem>
-                    <SelectItem value="orphans_sponsorship">Orphans Sponsorship</SelectItem>
-                    <SelectItem value="emergency_fundraising">Emergency fundraising for others</SelectItem>
-                    <SelectItem value="zakah_sadaqah">Zakah, & Sadaqah from Mosques</SelectItem>
-                    <SelectItem value="zakatul_fitr">Zakatul Fitr from Mosques</SelectItem>
-                    <SelectItem value="online_donation">Online Donation</SelectItem>
-                    <SelectItem value="special_projects">Special Projects Hamlah</SelectItem>
-                    <SelectItem value="solicit_sponsorship">Solicit sponsorship for events</SelectItem>
-                    <SelectItem value="masjid_outreach">Reach out to masjids via call, email, text etc</SelectItem>
-                    <SelectItem value="personal_visit_masjids">Personal Visit to Masjids</SelectItem>
-                    <SelectItem value="recruit_volunteers">Recruit new volunteers</SelectItem>
-                    <SelectItem value="key_people_outreach">Reach out to key people</SelectItem>
-                    <SelectItem value="create_team">Create team to help in Fundraising</SelectItem>
-                    <SelectItem value="attend_workshop">Attend Workshop</SelectItem>
-                    <SelectItem value="donors_appreciation">Donors appreciation and updates</SelectItem>
-                    <SelectItem value="volunteer_event">Conduct event to attract volunteers</SelectItem>
-                    <SelectItem value="imams_meeting">Imams Meeting, Amja, Convention, conference, events</SelectItem>
-                    <SelectItem value="sisters_campaign">Sisters campaign</SelectItem>
-                    <SelectItem value="youth_msa">Youth, MSA, student Camping</SelectItem>
-                    <SelectItem value="company_visits">Visit with companies</SelectItem>
-                    <SelectItem value="deliver_khutbah">Deliver Khutbah for other region</SelectItem>
-                    <SelectItem value="other_region_events">Perform Fundraising events for other regions</SelectItem>
-                    <SelectItem value="training_workshop">Conduct training workshop</SelectItem>
-                    <SelectItem value="expand_offices">Establish and expand new offices</SelectItem>
-                    <SelectItem value="other">Others</SelectItem>
+                    {EVENT_TYPES.map((type) => (
+                      <SelectItem key={type.value} value={type.value}>
+                        {type.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="date">Event Date</Label>
-                  <Input type="date" id="date" required data-testid="input-date" />
+                  <Label htmlFor="date">Event Date *</Label>
+                  <Input 
+                    type="date" 
+                    id="date" 
+                    value={formData.date}
+                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    required 
+                    data-testid="input-date" 
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="goal">Fundraising Goal ($)</Label>
-                  <Input type="number" id="goal" min="0" required data-testid="input-goal" />
+                  <Label htmlFor="goal">Fundraising Goal ($) *</Label>
+                  <Input 
+                    type="number" 
+                    id="goal" 
+                    min="0" 
+                    value={formData.goal}
+                    onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
+                    required 
+                    data-testid="input-goal" 
+                  />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="venue">Venue</Label>
-                <Input id="venue" placeholder="Enter venue location" required data-testid="input-venue" />
+                <Label htmlFor="venue">Venue *</Label>
+                <Input 
+                  id="venue" 
+                  placeholder="Enter venue location" 
+                  value={formData.venue}
+                  onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
+                  required 
+                  data-testid="input-venue" 
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="speaker">Speaker (Optional)</Label>
-                  <Input id="speaker" placeholder="Guest speaker name" data-testid="input-speaker" />
+                  <Input 
+                    id="speaker" 
+                    placeholder="Guest speaker name" 
+                    value={formData.speaker}
+                    onChange={(e) => setFormData({ ...formData, speaker: e.target.value })}
+                    data-testid="input-speaker" 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="guest">Guest of Honor (Optional)</Label>
-                  <Input id="guest" placeholder="Special guest" data-testid="input-guest" />
+                  <Input 
+                    id="guest" 
+                    placeholder="Special guest" 
+                    value={formData.guest}
+                    onChange={(e) => setFormData({ ...formData, guest: e.target.value })}
+                    data-testid="input-guest" 
+                  />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="comment">Description</Label>
-                <Textarea id="comment" placeholder="Event details and description..." data-testid="input-comment" />
+                <Textarea 
+                  id="comment" 
+                  placeholder="Event details and description..." 
+                  value={formData.comment}
+                  onChange={(e) => setFormData({ ...formData, comment: e.target.value })}
+                  data-testid="input-comment" 
+                />
               </div>
-              <Button type="submit" className="w-full" data-testid="button-submit">Submit Event</Button>
+              <Button type="submit" className="w-full" disabled={createMutation.isPending} data-testid="button-submit">
+                {createMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Submit Event
+              </Button>
             </form>
           </DialogContent>
         </Dialog>
@@ -280,58 +338,79 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
 
       <DashboardFilters />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {events.map((event) => {
-          const progress = event.goal > 0 ? ((event.collected || 0) / event.goal) * 100 : 0;
-          return (
-            <Card key={event.id} className="hover-elevate" data-testid={`card-event-${event.id}`}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge className={statusColors[event.status]}>
-                      {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
-                    </Badge>
-                    <Badge variant="outline">{event.type}</Badge>
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : events.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Heart className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No Events Yet</h3>
+            <p className="text-muted-foreground mb-4">Create your first fundraising event to get started.</p>
+            <Button onClick={() => setIsEventDialogOpen(true)} data-testid="button-add-first-event">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Event
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {events.map((event) => {
+            const progress = (event.goal || 0) > 0 ? ((event.collected || 0) / (event.goal || 1)) * 100 : 0;
+            const eventDate = typeof event.date === 'string' ? new Date(event.date) : event.date;
+            return (
+              <Card key={event.id} className="hover-elevate" data-testid={`card-event-${event.id}`}>
+                <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className={statusColors[event.status || "pending"]}>
+                        {(event.status || "pending").charAt(0).toUpperCase() + (event.status || "pending").slice(1)}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {getEventTypeLabel(event.type)}
+                      </Badge>
+                    </div>
+                    {event.submittedBy && (
+                      <p className="text-sm text-muted-foreground">by {event.submittedBy}</p>
+                    )}
                   </div>
-                  {event.submittedBy && (
-                    <p className="text-sm text-muted-foreground">by {event.submittedBy}</p>
-                  )}
-                </div>
-                <Button size="icon" variant="ghost" onClick={() => handleView(event)} data-testid="button-view">
-                  <Eye className="h-4 w-4" />
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span>{format(event.date, "MMM dd, yyyy")}</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                  <span className="truncate">{event.venue}</span>
-                </div>
-                {event.speaker && (
+                  <Button size="icon" variant="ghost" onClick={() => handleView(event)} data-testid="button-view">
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <span>{format(eventDate, "MMM dd, yyyy")}</span>
+                  </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Users className="h-4 w-4" />
-                    <span>{event.speaker}</span>
+                    <MapPin className="h-4 w-4" />
+                    <span className="truncate">{event.venue}</span>
                   </div>
-                )}
-                <div className="space-y-2 pt-2 border-t">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Progress</span>
-                    <span className="font-bold">{progress.toFixed(0)}%</span>
+                  {event.speaker && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Users className="h-4 w-4" />
+                      <span>{event.speaker}</span>
+                    </div>
+                  )}
+                  <div className="space-y-2 pt-2 border-t">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Progress</span>
+                      <span className="font-bold">{progress.toFixed(0)}%</span>
+                    </div>
+                    <Progress value={Math.min(progress, 100)} className="h-2" />
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>${(event.collected || 0).toLocaleString()}</span>
+                      <span>${(event.goal || 0).toLocaleString()} goal</span>
+                    </div>
                   </div>
-                  <Progress value={Math.min(progress, 100)} className="h-2" />
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>${(event.collected || 0).toLocaleString()}</span>
-                    <span>${event.goal.toLocaleString()} goal</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="max-w-lg" data-testid="dialog-view-event">
@@ -344,16 +423,16 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
           {viewEvent && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge className={statusColors[viewEvent.status]}>
-                  {viewEvent.status.charAt(0).toUpperCase() + viewEvent.status.slice(1)}
+                <Badge className={statusColors[viewEvent.status || "pending"]}>
+                  {(viewEvent.status || "pending").charAt(0).toUpperCase() + (viewEvent.status || "pending").slice(1)}
                 </Badge>
-                <Badge variant="outline">{viewEvent.type}</Badge>
+                <Badge variant="outline">{getEventTypeLabel(viewEvent.type)}</Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <p className="text-muted-foreground text-xs">Event Date</p>
-                  <p className="font-medium">{format(viewEvent.date, "MMMM dd, yyyy")}</p>
+                  <p className="font-medium">{format(typeof viewEvent.date === 'string' ? new Date(viewEvent.date) : viewEvent.date, "MMMM dd, yyyy")}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground text-xs">Submitted by</p>
@@ -386,9 +465,9 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
                 <div className="flex items-center gap-2">
                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                   <span className="text-lg font-bold">${(viewEvent.collected || 0).toLocaleString()}</span>
-                  <span className="text-muted-foreground">/ ${viewEvent.goal.toLocaleString()}</span>
+                  <span className="text-muted-foreground">/ ${(viewEvent.goal || 0).toLocaleString()}</span>
                 </div>
-                <Progress value={Math.min(((viewEvent.collected || 0) / viewEvent.goal) * 100, 100)} className="h-3" />
+                <Progress value={Math.min(((viewEvent.collected || 0) / (viewEvent.goal || 1)) * 100, 100)} className="h-3" />
               </div>
 
               {viewEvent.comment && (
