@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Users, Shield } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import logoImage from "@assets/Screenshot_2025-12-31_at_10.14.56_AM_1767197700359.png";
 
 interface LoginProps {
   onLogin: (role: "employee" | "manager", region?: string) => void;
@@ -72,9 +73,14 @@ export default function Login({ onLogin }: LoginProps) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Purehands ETS</CardTitle>
-          <CardDescription>Employee Tracking System</CardDescription>
+        <CardHeader className="text-center space-y-4">
+          <div className="flex justify-center">
+            <img src={logoImage} alt="Purehands Logo" className="h-20 object-contain" />
+          </div>
+          <div>
+            <CardTitle className="text-xl">Employee Tracking System</CardTitle>
+            <CardDescription>Sign in to manage your work</CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="employee" className="w-full">
