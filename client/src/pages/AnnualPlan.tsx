@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Calendar, Target, TrendingUp, CheckCircle, Eye, Edit, MapPin } from "lucide-react";
+import { Plus, Calendar, Target, TrendingUp, CheckCircle, Eye, Edit, MapPin, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,22 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-
-interface AnnualPlanItem {
-  id: string;
-  title: string;
-  description: string;
-  region: string;
-  quarter: "Q1" | "Q2" | "Q3" | "Q4";
-  category: string;
-  goal: number;
-  current: number;
-  status: "on_track" | "at_risk" | "completed" | "not_started";
-  approvalStatus: "approved" | "pending" | "rejected";
-}
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { AnnualPlanItem } from "@shared/schema";
 
 interface AnnualPlanProps {
   isManager?: boolean;
@@ -46,165 +35,297 @@ const regionColors: Record<string, string> = {
   Midwest: "bg-red-500",
 };
 
-const statusColors: Record<string, string> = {
-  on_track: "bg-chart-2 text-white",
-  at_risk: "bg-chart-4 text-white",
-  completed: "bg-primary text-primary-foreground",
-  not_started: "bg-muted text-muted-foreground",
-};
-
-const statusLabels: Record<string, string> = {
-  on_track: "On Track",
-  at_risk: "At Risk",
-  completed: "Completed",
-  not_started: "Not Started",
-};
+const EVENT_TYPES = [
+  { value: "major_donors", label: "Major Donors" },
+  { value: "fundraising_dinner", label: "Fundraising Dinner" },
+  { value: "quran_night", label: "Quran Night" },
+  { value: "masjids_friday", label: "Masjids Friday" },
+  { value: "ramadan_events", label: "Ramadan Events" },
+  { value: "orphans_sponsorship", label: "Orphans Sponsorship" },
+  { value: "emergency_fundraising", label: "Emergency Fundraising" },
+  { value: "zakah_sadaqah", label: "Zakah & Sadaqah" },
+  { value: "online_donation", label: "Online Donation" },
+  { value: "special_projects", label: "Special Projects" },
+  { value: "volunteer_recruitment", label: "Volunteer Recruitment" },
+  { value: "outreach", label: "Outreach Programs" },
+  { value: "education", label: "Education" },
+  { value: "relief", label: "Relief" },
+  { value: "healthcare", label: "Healthcare" },
+  { value: "operations", label: "Operations" },
+];
 
 export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlanProps) {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState<string>(userRegion || "Northeast");
+  const [selectedYear] = useState<number>(2026);
   const [viewItem, setViewItem] = useState<AnnualPlanItem | null>(null);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [editItem, setEditItem] = useState<AnnualPlanItem | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
-  const [planItems, setPlanItems] = useState<AnnualPlanItem[]>([
-    { id: "1", title: "Community Outreach Program", description: "Expand community engagement through door-to-door initiatives", region: "Northeast", quarter: "Q1", category: "Outreach", goal: 500, current: 350, status: "on_track", approvalStatus: "approved" },
-    { id: "2", title: "Youth Education Initiative", description: "Launch after-school tutoring programs", region: "Northeast", quarter: "Q1", category: "Education", goal: 200, current: 180, status: "on_track", approvalStatus: "approved" },
-    { id: "3", title: "Annual Fundraising Gala", description: "Host major fundraising event", region: "Northeast", quarter: "Q2", category: "Fundraising", goal: 50000, current: 35000, status: "at_risk", approvalStatus: "approved" },
-    { id: "4", title: "Food Drive Campaign", description: "Collect and distribute food to families in need", region: "Southwest", quarter: "Q1", category: "Relief", goal: 1000, current: 1200, status: "completed", approvalStatus: "approved" },
-    { id: "5", title: "Volunteer Recruitment", description: "Recruit and train new volunteers", region: "Southwest", quarter: "Q2", category: "Operations", goal: 50, current: 25, status: "at_risk", approvalStatus: "approved" },
-    { id: "6", title: "Emergency Relief Fund", description: "Establish rapid response fund for disasters", region: "West", quarter: "Q3", category: "Relief", goal: 100000, current: 45000, status: "on_track", approvalStatus: "approved" },
-    { id: "7", title: "Healthcare Clinic Expansion", description: "Open new community health clinic", region: "Southeast", quarter: "Q4", category: "Healthcare", goal: 1, current: 0, status: "not_started", approvalStatus: "approved" },
-    { id: "8", title: "Senior Care Program", description: "Launch services for elderly community members", region: "Midwest", quarter: "Q2", category: "Care", goal: 100, current: 75, status: "on_track", approvalStatus: "approved" },
-  ]);
+  const [formData, setFormData] = useState({
+    eventType: "",
+    eventsOrPeople: "",
+    expectedPerEventPerson: "",
+    goal: "",
+    region: userRegion || "Northeast",
+  });
+
+  const { data: planItems = [], isLoading } = useQuery<AnnualPlanItem[]>({
+    queryKey: ["/api/annual-plan", selectedRegion, selectedYear],
+  });
+
+  const initializeMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/annual-plan/initialize", { 
+        region: selectedRegion, 
+        year: selectedYear 
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/annual-plan", selectedRegion, selectedYear] });
+      toast({ title: "Initialized", description: "Annual plan initialized with default event types." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to initialize plan.", variant: "destructive" });
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      return apiRequest("POST", "/api/annual-plan", {
+        region: isManager ? data.region : userRegion,
+        year: selectedYear,
+        eventType: data.eventType,
+        eventsOrPeople: parseInt(data.eventsOrPeople) || 0,
+        expectedPerEventPerson: parseFloat(data.expectedPerEventPerson) || 0,
+        goal: parseFloat(data.goal) || 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/annual-plan", selectedRegion, selectedYear] });
+      toast({ title: "Added", description: "Plan item added successfully." });
+      setIsDialogOpen(false);
+      setFormData({ eventType: "", eventsOrPeople: "", expectedPerEventPerson: "", goal: "", region: userRegion || "Northeast" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add plan item.", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<AnnualPlanItem> }) => {
+      return apiRequest("PATCH", `/api/annual-plan/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/annual-plan", selectedRegion, selectedYear] });
+      toast({ title: "Updated", description: "Plan item updated successfully." });
+      setIsEditDialogOpen(false);
+      setEditItem(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update plan item.", variant: "destructive" });
+    },
+  });
 
   const canEditItem = (item: AnnualPlanItem) => {
     if (isManager) return true;
     return item.region === userRegion;
   };
 
-  const filteredItems = planItems.filter(item => item.region === selectedRegion);
-  
-  const getItemsByQuarter = (quarter: string) => filteredItems.filter(item => item.quarter === quarter);
-
-  const handleView = (item: AnnualPlanItem) => {
-    setViewItem(item);
-    setIsViewDialogOpen(true);
+  const getQuarterTotal = (item: AnnualPlanItem, quarter: "Q1" | "Q2" | "Q3" | "Q4") => {
+    if (quarter === "Q1") return (item.jan || 0) + (item.feb || 0) + (item.mar || 0);
+    if (quarter === "Q2") return (item.apr || 0) + (item.may || 0) + (item.jun || 0);
+    if (quarter === "Q3") return (item.jul || 0) + (item.aug || 0) + (item.sep || 0);
+    if (quarter === "Q4") return (item.oct || 0) + (item.nov || 0) + (item.dec || 0);
+    return 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast({
-      title: "Plan Item Submitted",
-      description: isManager 
-        ? "Your annual plan item has been added successfully." 
-        : "Your plan item has been submitted for admin review.",
-    });
-    setIsDialogOpen(false);
+  const getYearTotal = (item: AnnualPlanItem) => {
+    return (item.jan || 0) + (item.feb || 0) + (item.mar || 0) +
+           (item.apr || 0) + (item.may || 0) + (item.jun || 0) +
+           (item.jul || 0) + (item.aug || 0) + (item.sep || 0) +
+           (item.oct || 0) + (item.nov || 0) + (item.dec || 0);
   };
 
   const getProgress = (current: number, goal: number) => {
     return goal > 0 ? Math.min((current / goal) * 100, 100) : 0;
   };
 
-  const regionStats = {
-    totalItems: filteredItems.length,
-    completed: filteredItems.filter(i => i.status === "completed").length,
-    onTrack: filteredItems.filter(i => i.status === "on_track").length,
-    atRisk: filteredItems.filter(i => i.status === "at_risk").length,
+  const getEventTypeLabel = (value: string) => {
+    return EVENT_TYPES.find(t => t.value === value)?.label || value;
   };
+
+  const handleView = (item: AnnualPlanItem) => {
+    setViewItem(item);
+    setIsViewDialogOpen(true);
+  };
+
+  const handleEdit = (item: AnnualPlanItem) => {
+    setEditItem(item);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.eventType) {
+      toast({ title: "Error", description: "Please select an event type.", variant: "destructive" });
+      return;
+    }
+    createMutation.mutate(formData);
+  };
+
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editItem) return;
+    const form = e.target as HTMLFormElement;
+    const formElements = form.elements as HTMLFormControlsCollection;
+    updateMutation.mutate({
+      id: editItem.id,
+      data: {
+        jan: parseFloat((formElements.namedItem('jan') as HTMLInputElement)?.value) || 0,
+        feb: parseFloat((formElements.namedItem('feb') as HTMLInputElement)?.value) || 0,
+        mar: parseFloat((formElements.namedItem('mar') as HTMLInputElement)?.value) || 0,
+        apr: parseFloat((formElements.namedItem('apr') as HTMLInputElement)?.value) || 0,
+        may: parseFloat((formElements.namedItem('may') as HTMLInputElement)?.value) || 0,
+        jun: parseFloat((formElements.namedItem('jun') as HTMLInputElement)?.value) || 0,
+        jul: parseFloat((formElements.namedItem('jul') as HTMLInputElement)?.value) || 0,
+        aug: parseFloat((formElements.namedItem('aug') as HTMLInputElement)?.value) || 0,
+        sep: parseFloat((formElements.namedItem('sep') as HTMLInputElement)?.value) || 0,
+        oct: parseFloat((formElements.namedItem('oct') as HTMLInputElement)?.value) || 0,
+        nov: parseFloat((formElements.namedItem('nov') as HTMLInputElement)?.value) || 0,
+        dec: parseFloat((formElements.namedItem('dec') as HTMLInputElement)?.value) || 0,
+        goal: parseFloat((formElements.namedItem('goal') as HTMLInputElement)?.value) || 0,
+      }
+    });
+  };
+
+  const totalGoal = planItems.reduce((sum, item) => sum + (item.goal || 0), 0);
+  const totalCollected = planItems.reduce((sum, item) => sum + getYearTotal(item), 0);
+  const overallProgress = getProgress(totalCollected, totalGoal);
+
+  const getItemsByQuarter = (quarter: "Q1" | "Q2" | "Q3" | "Q4") => {
+    return planItems.filter(item => getQuarterTotal(item, quarter) > 0 || item.goal);
+  };
+
+  const regionStats = {
+    totalItems: planItems.length,
+    totalGoal: totalGoal,
+    totalCollected: totalCollected,
+    progress: overallProgress,
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold mb-2">Annual Plan 2026</h1>
-          <p className="text-muted-foreground">Track goals and initiatives by region and quarter</p>
+          <h1 className="text-2xl md:text-3xl font-bold mb-2">Annual Plan {selectedYear}</h1>
+          <p className="text-muted-foreground">Track fundraising goals and progress by region</p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-new-plan-item">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Item
+        <div className="flex gap-2">
+          {isManager && planItems.length === 0 && (
+            <Button 
+              variant="outline" 
+              onClick={() => initializeMutation.mutate()}
+              disabled={initializeMutation.isPending}
+              data-testid="button-initialize"
+            >
+              {initializeMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Initialize Plan
             </Button>
-          </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          )}
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-new-plan-item">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Item
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
               <DialogHeader>
                 <DialogTitle>Add Annual Plan Item</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Title</Label>
-                  <Input id="title" placeholder="Plan item title" required data-testid="input-title" />
+                  <Label htmlFor="eventType">Event Type</Label>
+                  <Select value={formData.eventType} onValueChange={(v) => setFormData({ ...formData, eventType: v })}>
+                    <SelectTrigger data-testid="select-event-type">
+                      <SelectValue placeholder="Select event type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EVENT_TYPES.map(type => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea id="description" placeholder="Describe the initiative..." required data-testid="input-description" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
+                {isManager && (
                   <div className="space-y-2">
                     <Label htmlFor="region">Region</Label>
-                    {isManager ? (
-                      <Select>
-                        <SelectTrigger data-testid="select-region">
-                          <SelectValue placeholder="Select region" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {regions.map(region => (
-                            <SelectItem key={region} value={region}>{region}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Input 
-                        value={userRegion || "Northeast"} 
-                        disabled 
-                        className="bg-muted"
-                        data-testid="input-region-locked"
-                      />
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="quarter">Quarter</Label>
-                    <Select>
-                      <SelectTrigger data-testid="select-quarter">
-                        <SelectValue placeholder="Select quarter" />
+                    <Select value={formData.region} onValueChange={(v) => setFormData({ ...formData, region: v })}>
+                      <SelectTrigger data-testid="select-region">
+                        <SelectValue placeholder="Select region" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Q1">Q1 (Jan-Mar)</SelectItem>
-                        <SelectItem value="Q2">Q2 (Apr-Jun)</SelectItem>
-                        <SelectItem value="Q3">Q3 (Jul-Sep)</SelectItem>
-                        <SelectItem value="Q4">Q4 (Oct-Dec)</SelectItem>
+                        {regions.map(region => (
+                          <SelectItem key={region} value={region}>{region}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
+                )}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="category">Category</Label>
-                    <Select>
-                      <SelectTrigger data-testid="select-category">
-                        <SelectValue placeholder="Select category" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="outreach">Outreach</SelectItem>
-                        <SelectItem value="education">Education</SelectItem>
-                        <SelectItem value="fundraising">Fundraising</SelectItem>
-                        <SelectItem value="relief">Relief</SelectItem>
-                        <SelectItem value="healthcare">Healthcare</SelectItem>
-                        <SelectItem value="operations">Operations</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label htmlFor="eventsOrPeople">Events/People</Label>
+                    <Input 
+                      type="number" 
+                      id="eventsOrPeople" 
+                      value={formData.eventsOrPeople}
+                      onChange={(e) => setFormData({ ...formData, eventsOrPeople: e.target.value })}
+                      placeholder="Number" 
+                      data-testid="input-events" 
+                    />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="goal">Goal (Numeric Target)</Label>
-                    <Input type="number" id="goal" min="0" required data-testid="input-goal" />
+                    <Label htmlFor="expectedPerEventPerson">Expected per Event</Label>
+                    <Input 
+                      type="number" 
+                      id="expectedPerEventPerson"
+                      value={formData.expectedPerEventPerson}
+                      onChange={(e) => setFormData({ ...formData, expectedPerEventPerson: e.target.value })}
+                      placeholder="$0.00" 
+                      data-testid="input-expected" 
+                    />
                   </div>
                 </div>
-                <Button type="submit" className="w-full" data-testid="button-submit">Add Plan Item</Button>
+                <div className="space-y-2">
+                  <Label htmlFor="goal">Annual Goal ($)</Label>
+                  <Input 
+                    type="number" 
+                    id="goal"
+                    value={formData.goal}
+                    onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
+                    placeholder="$0.00" 
+                    data-testid="input-goal" 
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={createMutation.isPending} data-testid="button-submit">
+                  {createMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Add Plan Item
+                </Button>
               </form>
             </DialogContent>
           </Dialog>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -230,8 +351,21 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                 <Target className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Total Initiatives</p>
-                <p className="text-2xl font-bold">{regionStats.totalItems}</p>
+                <p className="text-sm text-muted-foreground">Total Goal</p>
+                <p className="text-2xl font-bold">${regionStats.totalGoal.toLocaleString()}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-chart-2/10 rounded-md">
+                <TrendingUp className="h-5 w-5 text-chart-2" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Collected</p>
+                <p className="text-2xl font-bold">${regionStats.totalCollected.toLocaleString()}</p>
               </div>
             </div>
           </CardContent>
@@ -243,8 +377,8 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                 <CheckCircle className="h-5 w-5 text-chart-2" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Completed</p>
-                <p className="text-2xl font-bold">{regionStats.completed}</p>
+                <p className="text-sm text-muted-foreground">Progress</p>
+                <p className="text-2xl font-bold">{regionStats.progress.toFixed(1)}%</p>
               </div>
             </div>
           </CardContent>
@@ -253,95 +387,150 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-primary/10 rounded-md">
-                <TrendingUp className="h-5 w-5 text-primary" />
+                <Calendar className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">On Track</p>
-                <p className="text-2xl font-bold">{regionStats.onTrack}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-chart-4/10 rounded-md">
-                <Calendar className="h-5 w-5 text-chart-4" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">At Risk</p>
-                <p className="text-2xl font-bold">{regionStats.atRisk}</p>
+                <p className="text-sm text-muted-foreground">Event Types</p>
+                <p className="text-2xl font-bold">{regionStats.totalItems}</p>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Tabs defaultValue="Q1" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 max-w-md">
-          <TabsTrigger value="Q1" data-testid="tab-q1">Q1 ({getItemsByQuarter("Q1").length})</TabsTrigger>
-          <TabsTrigger value="Q2" data-testid="tab-q2">Q2 ({getItemsByQuarter("Q2").length})</TabsTrigger>
-          <TabsTrigger value="Q3" data-testid="tab-q3">Q3 ({getItemsByQuarter("Q3").length})</TabsTrigger>
-          <TabsTrigger value="Q4" data-testid="tab-q4">Q4 ({getItemsByQuarter("Q4").length})</TabsTrigger>
-        </TabsList>
+      {planItems.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No Plan Items</h3>
+            <p className="text-muted-foreground mb-4">
+              {isManager 
+                ? "Click 'Initialize Plan' to set up default event types, or add items manually."
+                : "No annual plan items have been set up for this region yet."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Tabs defaultValue="overview" className="w-full">
+          <TabsList className="grid w-full grid-cols-5 max-w-xl">
+            <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
+            <TabsTrigger value="Q1" data-testid="tab-q1">Q1</TabsTrigger>
+            <TabsTrigger value="Q2" data-testid="tab-q2">Q2</TabsTrigger>
+            <TabsTrigger value="Q3" data-testid="tab-q3">Q3</TabsTrigger>
+            <TabsTrigger value="Q4" data-testid="tab-q4">Q4</TabsTrigger>
+          </TabsList>
 
-        {["Q1", "Q2", "Q3", "Q4"].map(quarter => (
-          <TabsContent key={quarter} value={quarter} className="mt-6">
-            {getItemsByQuarter(quarter).length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                No initiatives planned for {quarter} in {selectedRegion}.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {getItemsByQuarter(quarter).map(item => (
+          <TabsContent value="overview" className="mt-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {planItems.map(item => {
+                const yearTotal = getYearTotal(item);
+                const goal = item.goal || 0;
+                const progress = getProgress(yearTotal, goal);
+                return (
                   <Card key={item.id} className="hover-elevate" data-testid={`card-plan-item-${item.id}`}>
                     <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
                       <div className="flex-1 space-y-2">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge className={statusColors[item.status]}>
-                            {statusLabels[item.status]}
-                          </Badge>
-                          <Badge variant="outline">{item.category}</Badge>
-                          {item.approvalStatus === "pending" && (
-                            <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
-                              Pending Review
-                            </Badge>
+                          <Badge variant="outline">{getEventTypeLabel(item.eventType)}</Badge>
+                          {progress >= 100 && (
+                            <Badge className="bg-chart-2 text-white">Complete</Badge>
                           )}
                         </div>
-                        <h3 className="font-semibold">{item.title}</h3>
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                          <div className={`h-2 w-2 rounded-full ${regionColors[item.region]}`}></div>
+                          <span>{item.region}</span>
+                        </div>
                       </div>
                       <div className="flex gap-1">
                         <Button size="icon" variant="ghost" onClick={() => handleView(item)} data-testid="button-view">
                           <Eye className="h-4 w-4" />
                         </Button>
                         {canEditItem(item) && (
-                          <Button size="icon" variant="ghost" data-testid="button-edit">
+                          <Button size="icon" variant="ghost" onClick={() => handleEdit(item)} data-testid="button-edit">
                             <Edit className="h-4 w-4" />
                           </Button>
                         )}
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      <p className="text-sm text-muted-foreground line-clamp-2">{item.description}</p>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <p className="text-muted-foreground">Events/People</p>
+                          <p className="font-semibold">{item.eventsOrPeople || 0}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Per Event</p>
+                          <p className="font-semibold">${(item.expectedPerEventPerson || 0).toLocaleString()}</p>
+                        </div>
+                      </div>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Progress</span>
-                          <span className="font-bold">{getProgress(item.current, item.goal).toFixed(0)}%</span>
+                          <span className="font-bold">{progress.toFixed(0)}%</span>
                         </div>
-                        <Progress value={getProgress(item.current, item.goal)} className="h-2" />
+                        <Progress value={progress} className="h-2" />
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span>{item.current.toLocaleString()} current</span>
-                          <span>{item.goal.toLocaleString()} goal</span>
+                          <span>${yearTotal.toLocaleString()}</span>
+                          <span>${goal.toLocaleString()} goal</span>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </TabsContent>
-        ))}
-      </Tabs>
+
+          {(["Q1", "Q2", "Q3", "Q4"] as const).map(quarter => (
+            <TabsContent key={quarter} value={quarter} className="mt-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {planItems.map(item => {
+                  const quarterTotal = getQuarterTotal(item, quarter);
+                  const quarterGoal = (item.goal || 0) / 4;
+                  const progress = getProgress(quarterTotal, quarterGoal);
+                  const months = quarter === "Q1" ? ["Jan", "Feb", "Mar"] :
+                                quarter === "Q2" ? ["Apr", "May", "Jun"] :
+                                quarter === "Q3" ? ["Jul", "Aug", "Sep"] :
+                                ["Oct", "Nov", "Dec"];
+                  const monthKeys = quarter === "Q1" ? ["jan", "feb", "mar"] :
+                                   quarter === "Q2" ? ["apr", "may", "jun"] :
+                                   quarter === "Q3" ? ["jul", "aug", "sep"] :
+                                   ["oct", "nov", "dec"];
+                  return (
+                    <Card key={item.id} className="hover-elevate">
+                      <CardHeader className="pb-2">
+                        <div className="flex items-center justify-between">
+                          <Badge variant="outline">{getEventTypeLabel(item.eventType)}</Badge>
+                          <Button size="icon" variant="ghost" onClick={() => handleEdit(item)}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="grid grid-cols-3 gap-2 text-center text-sm">
+                          {months.map((month, i) => (
+                            <div key={month}>
+                              <p className="text-muted-foreground text-xs">{month}</p>
+                              <p className="font-semibold">${((item as any)[monthKeys[i]] || 0).toLocaleString()}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="space-y-2 pt-2 border-t">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">{quarter} Total</span>
+                            <span className="font-bold">${quarterTotal.toLocaleString()}</span>
+                          </div>
+                          <Progress value={progress} className="h-2" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
 
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="max-w-lg" data-testid="dialog-view-plan-item">
@@ -354,43 +543,90 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
           {viewItem && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge className={statusColors[viewItem.status]}>
-                  {statusLabels[viewItem.status]}
-                </Badge>
-                <Badge variant="outline">{viewItem.category}</Badge>
-                <Badge variant="outline">{viewItem.quarter}</Badge>
-                {viewItem.approvalStatus === "pending" && (
-                  <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
-                    Pending Review
-                  </Badge>
-                )}
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-lg">{viewItem.title}</h3>
-                <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                  <div className="flex items-center gap-1">
-                    <div className={`h-2 w-2 rounded-full ${regionColors[viewItem.region]}`}></div>
-                    <span>{viewItem.region}</span>
-                  </div>
+                <Badge variant="outline">{getEventTypeLabel(viewItem.eventType)}</Badge>
+                <div className="flex items-center gap-1 text-sm">
+                  <div className={`h-2 w-2 rounded-full ${regionColors[viewItem.region]}`}></div>
+                  <span>{viewItem.region}</span>
                 </div>
               </div>
 
-              <div>
-                <p className="text-sm text-muted-foreground mb-1">Description</p>
-                <p className="text-sm">{viewItem.description}</p>
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground">Events/People</p>
+                  <p className="font-semibold">{viewItem.eventsOrPeople || 0}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Per Event</p>
+                  <p className="font-semibold">${(viewItem.expectedPerEventPerson || 0).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Goal</p>
+                  <p className="font-semibold">${(viewItem.goal || 0).toLocaleString()}</p>
+                </div>
               </div>
 
-              <div className="bg-muted p-3 rounded-md space-y-3">
-                <h4 className="font-semibold text-sm">Progress</h4>
+              <div className="bg-muted p-3 rounded-md">
+                <h4 className="font-semibold text-sm mb-3">Monthly Breakdown</h4>
+                <div className="grid grid-cols-4 gap-2 text-xs text-center">
+                  {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, i) => {
+                    const key = month.toLowerCase() as keyof AnnualPlanItem;
+                    return (
+                      <div key={month}>
+                        <p className="text-muted-foreground">{month}</p>
+                        <p className="font-semibold">${((viewItem[key] as number) || 0).toLocaleString()}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span>{viewItem.current.toLocaleString()} / {viewItem.goal.toLocaleString()}</span>
-                  <span className="font-bold">{getProgress(viewItem.current, viewItem.goal).toFixed(0)}%</span>
+                  <span>Total Collected</span>
+                  <span className="font-bold">${getYearTotal(viewItem).toLocaleString()}</span>
                 </div>
-                <Progress value={getProgress(viewItem.current, viewItem.goal)} className="h-3" />
+                <Progress value={getProgress(getYearTotal(viewItem), viewItem.goal || 0)} className="h-3" />
               </div>
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="max-w-lg" data-testid="dialog-edit-plan-item">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-primary" />
+              <DialogTitle>Edit Monthly Values</DialogTitle>
+            </div>
+          </DialogHeader>
+          {editItem && (
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">{getEventTypeLabel(editItem.eventType)}</Badge>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].map(month => (
+                  <div key={month} className="space-y-1">
+                    <Label className="text-xs capitalize">{month}</Label>
+                    <Input 
+                      type="number" 
+                      name={month}
+                      defaultValue={(editItem as any)[month] || 0}
+                      className="text-sm"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="goal">Annual Goal</Label>
+                <Input type="number" name="goal" defaultValue={editItem.goal || 0} />
+              </div>
+              <Button type="submit" className="w-full" disabled={updateMutation.isPending}>
+                {updateMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Save Changes
+              </Button>
+            </form>
           )}
         </DialogContent>
       </Dialog>
