@@ -137,12 +137,38 @@ export default function Fundraising({ isManager = false }: FundraisingProps) {
                   <SelectTrigger data-testid="select-event-type">
                     <SelectValue placeholder="Select event type" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dinner">Annual Dinner</SelectItem>
-                    <SelectItem value="iftar">Ramadan Iftar</SelectItem>
-                    <SelectItem value="emergency">Emergency Relief</SelectItem>
-                    <SelectItem value="gala">Charity Gala</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
+                  <SelectContent className="max-h-[300px]">
+                    <SelectItem value="major_donors">Major Donors, Personal visit, Drs, Professionals etc</SelectItem>
+                    <SelectItem value="fundraising_dinner">Fundraising Dinner events</SelectItem>
+                    <SelectItem value="quran_night">Quran Night Fundraising</SelectItem>
+                    <SelectItem value="masjids_friday_fundraising">Masjids Friday fundraising</SelectItem>
+                    <SelectItem value="ramadan_friday">Ramadan Friday</SelectItem>
+                    <SelectItem value="ramadan_taraweeh">Ramadan Taraweeh</SelectItem>
+                    <SelectItem value="ramadan_iftar">Ramadan Iftar Fundraising</SelectItem>
+                    <SelectItem value="orphans_sponsorship">Orphans Sponsorship</SelectItem>
+                    <SelectItem value="emergency_fundraising">Emergency fundraising for others</SelectItem>
+                    <SelectItem value="zakah_sadaqah">Zakah, & Sadaqah from Mosques</SelectItem>
+                    <SelectItem value="zakatul_fitr">Zakatul Fitr from Mosques</SelectItem>
+                    <SelectItem value="online_donation">Online Donation</SelectItem>
+                    <SelectItem value="special_projects">Special Projects Hamlah</SelectItem>
+                    <SelectItem value="solicit_sponsorship">Solicit sponsorship for events</SelectItem>
+                    <SelectItem value="masjid_outreach">Reach out to masjids via call, email, text etc</SelectItem>
+                    <SelectItem value="personal_visit_masjids">Personal Visit to Masjids</SelectItem>
+                    <SelectItem value="recruit_volunteers">Recruit new volunteers</SelectItem>
+                    <SelectItem value="key_people_outreach">Reach out to key people</SelectItem>
+                    <SelectItem value="create_team">Create team to help in Fundraising</SelectItem>
+                    <SelectItem value="attend_workshop">Attend Workshop</SelectItem>
+                    <SelectItem value="donors_appreciation">Donors appreciation and updates</SelectItem>
+                    <SelectItem value="volunteer_event">Conduct event to attract volunteers</SelectItem>
+                    <SelectItem value="imams_meeting">Imams Meeting, Amja, Convention, conference, events</SelectItem>
+                    <SelectItem value="sisters_campaign">Sisters campaign</SelectItem>
+                    <SelectItem value="youth_msa">Youth, MSA, student Camping</SelectItem>
+                    <SelectItem value="company_visits">Visit with companies</SelectItem>
+                    <SelectItem value="deliver_khutbah">Deliver Khutbah for other region</SelectItem>
+                    <SelectItem value="other_region_events">Perform Fundraising events for other regions</SelectItem>
+                    <SelectItem value="training_workshop">Conduct training workshop</SelectItem>
+                    <SelectItem value="expand_offices">Establish and expand new offices</SelectItem>
+                    <SelectItem value="other">Others</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
