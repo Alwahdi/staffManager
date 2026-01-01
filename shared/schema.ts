@@ -158,6 +158,7 @@ export const cashCountVersions = pgTable("cash_count_versions", {
 
 export const masjidOutreach = pgTable("masjid_outreach", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id"),
   name: text("name").notNull(),
   street1: text("street1"),
   street2: text("street2"),
