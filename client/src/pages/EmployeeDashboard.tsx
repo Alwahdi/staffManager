@@ -43,6 +43,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
   const myTimeEntries = timeEntries.filter(t => t.employeeId === currentEmployee?.id);
   const myExpenses = expenses.filter(e => e.employeeId === currentEmployee?.id);
   const myPTORequests = ptoRequests.filter(p => p.employeeId === currentEmployee?.id);
+  const myFundraisingEvents = fundraisingEvents.filter(f => f.employeeId === currentEmployee?.id);
 
   const pendingTimeEntries = myTimeEntries.filter(t => t.status === "pending").length;
   const approvedTimeEntries = myTimeEntries.filter(t => t.status === "approved").length;
@@ -51,9 +52,9 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
   const pendingPTO = myPTORequests.filter(p => p.status === "pending").length;
   const approvedPTO = myPTORequests.filter(p => p.status === "approved").length;
 
-  const pendingFundraising = fundraisingEvents.filter(f => f.status === "pending").length;
-  const approvedFundraising = fundraisingEvents.filter(f => f.status === "approved").length;
-  const totalFundraisingCollected = fundraisingEvents
+  const pendingFundraising = myFundraisingEvents.filter(f => f.status === "pending").length;
+  const approvedFundraising = myFundraisingEvents.filter(f => f.status === "approved").length;
+  const totalFundraisingCollected = myFundraisingEvents
     .filter(f => f.status === "approved")
     .reduce((sum, f) => sum + (f.collected || 0), 0);
 
@@ -129,7 +130,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
       });
     });
 
-    fundraisingEvents.forEach(event => {
+    myFundraisingEvents.forEach(event => {
       activities.push({
         id: `fundraising-${event.id}`,
         type: "fundraising",
@@ -307,7 +308,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
                   <div>
                     <p className="font-medium">Fundraising Events</p>
                     <p className="text-sm text-muted-foreground">
-                      {fundraisingEvents.length} events ({pendingFundraising} pending)
+                      {myFundraisingEvents.length} events ({pendingFundraising} pending)
                     </p>
                   </div>
                 </div>
@@ -490,7 +491,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Total Events</span>
-                <span className="font-medium">{fundraisingEvents.length}</span>
+                <span className="font-medium">{myFundraisingEvents.length}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Approved</span>
