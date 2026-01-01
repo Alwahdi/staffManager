@@ -35,13 +35,29 @@ async function initializeDefaultUsers() {
 
     const existingEmployee = await storage.getUserByUsername("employee@purehands.org");
     if (!existingEmployee) {
+      // Get the first employee to link with, or create one
+      const employees = await storage.getEmployees();
+      let employeeId: string | undefined;
+      
+      if (employees.length > 0) {
+        employeeId = employees[0].id;
+      }
+      
       const hashedEmployeePassword = await bcrypt.hash("employee123", 10);
       await storage.createUser({
         username: "employee@purehands.org",
         password: hashedEmployeePassword,
         role: "employee",
+        employeeId: employeeId,
       });
-      console.log("Created default employee user: employee@purehands.org");
+      console.log("Created default employee user: employee@purehands.org", employeeId ? `linked to employee ${employeeId}` : "");
+    } else if (!existingEmployee.employeeId) {
+      // If user exists but has no employeeId, link to first employee
+      const employees = await storage.getEmployees();
+      if (employees.length > 0) {
+        await storage.updateUser(existingEmployee.id, { employeeId: employees[0].id });
+        console.log("Linked existing employee user to employee:", employees[0].id);
+      }
     }
   } catch (error) {
     console.error("Error initializing default users:", error);
