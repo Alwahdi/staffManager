@@ -12,7 +12,8 @@ import {
   insertMasjidOutreachSchema,
   insertOutreachContactSchema,
   insertOutreachVisitSchema,
-  insertPlanEventDetailSchema
+  insertPlanEventDetailSchema,
+  insertCashCountSchema
 } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
@@ -576,6 +577,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error updating form submission:", error);
       res.status(500).json({ error: "Failed to update form submission" });
+    }
+  });
+
+  // Cash Count routes
+  app.get("/api/cash-counts", requireAuth, async (req, res) => {
+    try {
+      const { employeeId } = req.query;
+      let cashCounts;
+      if (employeeId && typeof employeeId === 'string') {
+        cashCounts = await storage.getCashCountsByEmployee(employeeId);
+      } else {
+        cashCounts = await storage.getCashCounts();
+      }
+      res.json(cashCounts);
+    } catch (error) {
+      console.error("Error fetching cash counts:", error);
+      res.status(500).json({ error: "Failed to fetch cash counts" });
+    }
+  });
+
+  app.get("/api/cash-counts/:id", requireAuth, async (req, res) => {
+    try {
+      const cashCount = await storage.getCashCount(req.params.id);
+      if (!cashCount) {
+        return res.status(404).json({ error: "Cash count not found" });
+      }
+      res.json(cashCount);
+    } catch (error) {
+      console.error("Error fetching cash count:", error);
+      res.status(500).json({ error: "Failed to fetch cash count" });
+    }
+  });
+
+  app.get("/api/cash-counts/:id/versions", requireAuth, async (req, res) => {
+    try {
+      const versions = await storage.getCashCountVersions(req.params.id);
+      res.json(versions);
+    } catch (error) {
+      console.error("Error fetching cash count versions:", error);
+      res.status(500).json({ error: "Failed to fetch cash count versions" });
+    }
+  });
+
+  app.post("/api/cash-counts", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertCashCountSchema.parse(req.body);
+      const cashCount = await storage.createCashCount(validatedData);
+      res.status(201).json(cashCount);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating cash count:", error);
+      res.status(500).json({ error: "Failed to create cash count" });
+    }
+  });
+
+  app.patch("/api/cash-counts/:id", requireAuth, async (req, res) => {
+    try {
+      const { editReason, ...updateData } = req.body;
+      if (!editReason || typeof editReason !== 'string') {
+        return res.status(400).json({ error: "Edit reason is required" });
+      }
+      const updateSchema = insertCashCountSchema.partial();
+      const validatedData = updateSchema.parse(updateData);
+      const cashCount = await storage.updateCashCount(req.params.id, validatedData, editReason);
+      if (!cashCount) {
+        return res.status(404).json({ error: "Cash count not found" });
+      }
+      res.json(cashCount);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating cash count:", error);
+      res.status(500).json({ error: "Failed to update cash count" });
     }
   });
 

@@ -11,7 +11,9 @@ import {
   type OutreachContact, type InsertOutreachContact,
   type OutreachVisit, type InsertOutreachVisit,
   type PlanEventDetail, type InsertPlanEventDetail,
-  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits, planEventDetails
+  type CashCount, type InsertCashCount,
+  type CashCountVersion, type InsertCashCountVersion,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits, planEventDetails, cashCounts, cashCountVersions
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, asc, desc } from "drizzle-orm";
@@ -84,6 +86,15 @@ export interface IStorage {
   createPlanEventDetail(detail: InsertPlanEventDetail): Promise<PlanEventDetail>;
   updatePlanEventDetail(id: string, detail: Partial<InsertPlanEventDetail>): Promise<PlanEventDetail | undefined>;
   deletePlanEventDetail(id: string): Promise<boolean>;
+  
+  getCashCounts(): Promise<CashCount[]>;
+  getCashCountsByEmployee(employeeId: string): Promise<CashCount[]>;
+  getCashCount(id: string): Promise<CashCount | undefined>;
+  createCashCount(cashCount: InsertCashCount): Promise<CashCount>;
+  updateCashCount(id: string, cashCount: Partial<InsertCashCount>, editReason: string): Promise<CashCount | undefined>;
+  
+  getCashCountVersions(cashCountId: string): Promise<CashCountVersion[]>;
+  createCashCountVersion(version: InsertCashCountVersion): Promise<CashCountVersion>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -442,6 +453,69 @@ export class DatabaseStorage implements IStorage {
   async deletePlanEventDetail(id: string): Promise<boolean> {
     await db.delete(planEventDetails).where(eq(planEventDetails.id, id));
     return true;
+  }
+
+  async getCashCounts(): Promise<CashCount[]> {
+    return db.select().from(cashCounts).orderBy(desc(cashCounts.createdAt));
+  }
+
+  async getCashCountsByEmployee(employeeId: string): Promise<CashCount[]> {
+    return db.select().from(cashCounts)
+      .where(eq(cashCounts.employeeId, employeeId))
+      .orderBy(desc(cashCounts.createdAt));
+  }
+
+  async getCashCount(id: string): Promise<CashCount | undefined> {
+    const [cashCount] = await db.select().from(cashCounts).where(eq(cashCounts.id, id));
+    return cashCount;
+  }
+
+  async createCashCount(cashCount: InsertCashCount): Promise<CashCount> {
+    const [newCashCount] = await db.insert(cashCounts).values(cashCount).returning();
+    return newCashCount;
+  }
+
+  async updateCashCount(id: string, cashCountData: Partial<InsertCashCount>, editReason: string): Promise<CashCount | undefined> {
+    const existing = await this.getCashCount(id);
+    if (!existing) return undefined;
+
+    await this.createCashCountVersion({
+      cashCountId: id,
+      version: existing.version,
+      ones: existing.ones,
+      fives: existing.fives,
+      tens: existing.tens,
+      twenties: existing.twenties,
+      fifties: existing.fifties,
+      hundreds: existing.hundreds,
+      coins: existing.coins,
+      checks: existing.checks,
+      total: existing.total,
+      notes: existing.notes,
+      editReason: existing.editReason,
+    });
+
+    const [updated] = await db.update(cashCounts)
+      .set({
+        ...cashCountData,
+        version: existing.version + 1,
+        editReason: editReason,
+        updatedAt: new Date(),
+      })
+      .where(eq(cashCounts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getCashCountVersions(cashCountId: string): Promise<CashCountVersion[]> {
+    return db.select().from(cashCountVersions)
+      .where(eq(cashCountVersions.cashCountId, cashCountId))
+      .orderBy(asc(cashCountVersions.version));
+  }
+
+  async createCashCountVersion(version: InsertCashCountVersion): Promise<CashCountVersion> {
+    const [newVersion] = await db.insert(cashCountVersions).values(version).returning();
+    return newVersion;
   }
 }
 
