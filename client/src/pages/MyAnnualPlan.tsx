@@ -58,6 +58,7 @@ const EVENT_TYPES = [
 ];
 
 const MONTHS = [
+  { value: "all", label: "All Months" },
   { value: "jan", label: "January" },
   { value: "feb", label: "February" },
   { value: "mar", label: "March" },
@@ -72,12 +73,13 @@ const MONTHS = [
   { value: "dec", label: "December" },
 ];
 
-type MonthKey = "jan" | "feb" | "mar" | "apr" | "may" | "jun" | "jul" | "aug" | "sep" | "oct" | "nov" | "dec";
+const MONTH_KEYS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const;
+
+type MonthKey = "all" | "jan" | "feb" | "mar" | "apr" | "may" | "jun" | "jul" | "aug" | "sep" | "oct" | "nov" | "dec";
 
 interface EditedValues {
   [eventType: string]: {
     numEvents: number;
-    numPeople: number;
     expectedPerPerson: number;
     goal: number;
   };
@@ -85,7 +87,8 @@ interface EditedValues {
 
 export default function MyAnnualPlan() {
   const currentMonthIndex = new Date().getMonth();
-  const currentMonthValue = MONTHS[currentMonthIndex]?.value || "jan";
+  // MONTHS array has "all" at index 0, so actual months start at index 1
+  const currentMonthValue = MONTHS[currentMonthIndex + 1]?.value || "jan";
   const [selectedMonth, setSelectedMonth] = useState<MonthKey>(currentMonthValue as MonthKey);
   const [editedValues, setEditedValues] = useState<EditedValues>({});
   const [hasChanges, setHasChanges] = useState(false);
@@ -113,11 +116,20 @@ export default function MyAnnualPlan() {
        (item.region === currentEmployee?.region && !item.employeeId))
     );
     
-    const monthValue = existingItem ? (existingItem[selectedMonth] as number) || 0 : 0;
+    // If "All" is selected, sum up all months
+    if (selectedMonth === "all" && existingItem) {
+      const totalEvents = MONTH_KEYS.reduce((sum, month) => {
+        return sum + ((existingItem[month] as number) || 0);
+      }, 0);
+      return {
+        numEvents: totalEvents,
+        expectedPerPerson: existingItem?.expectedPerEventPerson || 0,
+        goal: existingItem?.goal || 0,
+      };
+    }
     
     return {
       numEvents: existingItem?.eventsOrPeople || 0,
-      numPeople: monthValue,
       expectedPerPerson: existingItem?.expectedPerEventPerson || 0,
       goal: existingItem?.goal || 0,
     };
@@ -144,23 +156,18 @@ export default function MyAnnualPlan() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       const promises = Object.entries(editedValues)
-        .filter(([_, data]) => data.numEvents > 0 || data.numPeople > 0 || data.expectedPerPerson > 0 || data.goal > 0)
+        .filter(([_, data]) => data.numEvents > 0 || data.expectedPerPerson > 0 || data.goal > 0)
         .map(([eventType, data]) => {
           const existingItem = planItems.find(
             item => item.eventType === eventType && 
             item.employeeId === currentEmployee?.id
           );
-          
-          const monthData = {
-            [selectedMonth]: data.numPeople,
-          };
 
           if (existingItem) {
             return apiRequest("PATCH", `/api/annual-plan/${existingItem.id}`, {
               eventsOrPeople: data.numEvents,
               expectedPerEventPerson: data.expectedPerPerson,
               goal: data.goal,
-              ...monthData,
             });
           } else {
             return apiRequest("POST", "/api/annual-plan", {
@@ -171,7 +178,6 @@ export default function MyAnnualPlan() {
               region: currentEmployee?.region || "West",
               year: currentYear,
               employeeId: currentEmployee?.id,
-              ...monthData,
             });
           }
         });
@@ -199,8 +205,11 @@ export default function MyAnnualPlan() {
   }));
 
   const totalEvents = allRowData.reduce((sum, row) => sum + row.numEvents, 0);
-  const totalPeople = allRowData.reduce((sum, row) => sum + row.numPeople, 0);
   const totalGoal = allRowData.reduce((sum, row) => sum + row.goal, 0);
+  const totalExpected = allRowData.reduce((sum, row) => sum + row.expectedPerPerson, 0);
+  
+  const isAllMonths = selectedMonth === "all";
+  const selectedMonthLabel = MONTHS.find(m => m.value === selectedMonth)?.label || "All Months";
 
   if (isLoading) {
     return (
@@ -253,17 +262,7 @@ export default function MyAnnualPlan() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card data-testid="card-selected-month">
-          <CardContent className="pt-4 pb-4">
-            <div className="text-center">
-              <p className="text-lg font-bold text-primary">
-                {MONTHS.find(m => m.value === selectedMonth)?.label}
-              </p>
-              <p className="text-sm text-muted-foreground">Selected Month</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card data-testid="card-total-events">
           <CardContent className="pt-4 pb-4">
             <div className="text-center">
@@ -272,11 +271,11 @@ export default function MyAnnualPlan() {
             </div>
           </CardContent>
         </Card>
-        <Card data-testid="card-total-people">
+        <Card data-testid="card-total-expected">
           <CardContent className="pt-4 pb-4">
             <div className="text-center">
-              <p className="text-2xl font-bold">{totalPeople}</p>
-              <p className="text-sm text-muted-foreground">Total People</p>
+              <p className="text-2xl font-bold">${totalExpected.toLocaleString()}</p>
+              <p className="text-sm text-muted-foreground">Total Expected $/Person</p>
             </div>
           </CardContent>
         </Card>
@@ -292,8 +291,11 @@ export default function MyAnnualPlan() {
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg flex items-center gap-2">
-            Monthly Plan - {MONTHS.find(m => m.value === selectedMonth)?.label} {currentYear}
+          <CardTitle className="text-lg flex items-center gap-3">
+            <span>Monthly Plan -</span>
+            <span className="bg-primary text-primary-foreground px-3 py-1 rounded-md font-bold">
+              {selectedMonthLabel} {currentYear}
+            </span>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -302,8 +304,7 @@ export default function MyAnnualPlan() {
               <TableHeader>
                 <TableRow className="bg-primary/5">
                   <TableHead className="font-semibold min-w-[300px]">Event Type</TableHead>
-                  <TableHead className="text-center font-semibold w-[100px]"># of Events</TableHead>
-                  <TableHead className="text-center font-semibold w-[120px]"># of People</TableHead>
+                  <TableHead className="text-center font-semibold w-[120px]"># of Events</TableHead>
                   <TableHead className="text-center font-semibold w-[140px]">Expected $/Person</TableHead>
                   <TableHead className="text-center font-semibold w-[120px]">Goal ($)</TableHead>
                 </TableRow>
@@ -323,17 +324,8 @@ export default function MyAnnualPlan() {
                         value={row.numEvents || ""}
                         onChange={(e) => handleValueChange(row.eventType, "numEvents", Number(e.target.value) || 0)}
                         className="h-8 text-center text-sm"
+                        disabled={isAllMonths}
                         data-testid={`input-events-${index}`}
-                      />
-                    </TableCell>
-                    <TableCell className="p-1">
-                      <Input
-                        type="number"
-                        min={0}
-                        value={row.numPeople || ""}
-                        onChange={(e) => handleValueChange(row.eventType, "numPeople", Number(e.target.value) || 0)}
-                        className="h-8 text-center text-sm"
-                        data-testid={`input-people-${index}`}
                       />
                     </TableCell>
                     <TableCell className="p-1">
@@ -343,6 +335,7 @@ export default function MyAnnualPlan() {
                         value={row.expectedPerPerson || ""}
                         onChange={(e) => handleValueChange(row.eventType, "expectedPerPerson", Number(e.target.value) || 0)}
                         className="h-8 text-center text-sm"
+                        disabled={isAllMonths}
                         data-testid={`input-expected-${index}`}
                       />
                     </TableCell>
@@ -353,6 +346,7 @@ export default function MyAnnualPlan() {
                         value={row.goal || ""}
                         onChange={(e) => handleValueChange(row.eventType, "goal", Number(e.target.value) || 0)}
                         className="h-8 text-center text-sm"
+                        disabled={isAllMonths}
                         data-testid={`input-goal-${index}`}
                       />
                     </TableCell>
@@ -361,8 +355,7 @@ export default function MyAnnualPlan() {
                 <TableRow className="bg-primary/10 font-bold">
                   <TableCell className="font-bold">Total</TableCell>
                   <TableCell className="text-center font-bold">{totalEvents}</TableCell>
-                  <TableCell className="text-center font-bold">{totalPeople}</TableCell>
-                  <TableCell className="text-center font-bold">-</TableCell>
+                  <TableCell className="text-center font-bold">${totalExpected.toLocaleString()}</TableCell>
                   <TableCell className="text-center font-bold">${totalGoal.toLocaleString()}</TableCell>
                 </TableRow>
               </TableBody>
