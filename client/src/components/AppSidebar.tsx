@@ -15,6 +15,7 @@ import {
   Clock,
   Calendar,
   Landmark,
+  Banknote,
 } from "lucide-react";
 import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
@@ -101,6 +102,7 @@ const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
       { title: "My Expenses", url: "/expenses", icon: DollarSign },
       { title: "My PTO Requests", url: "/pto-requests", icon: Calendar },
       { title: "My Fundraising Events", url: "/my-fundraising", icon: Heart },
+      { title: "Cash Count", url: "/cash-count", icon: Banknote },
     ],
   },
   {

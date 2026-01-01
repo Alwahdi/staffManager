@@ -33,6 +33,7 @@ import FormHistory from "@/pages/FormHistory";
 import MasjidOutreach from "@/pages/MasjidOutreach";
 import MyAnnualPlan from "@/pages/MyAnnualPlan";
 import OrganizationContacts from "@/pages/OrganizationContacts";
+import CashCount from "@/pages/CashCount";
 import Login from "@/pages/Login";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
@@ -63,6 +64,7 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/my-fundraising" component={MyFundraisingEvents} />
       <Route path="/my-annual-plan" component={MyAnnualPlan} />
       <Route path="/organization-contacts" component={OrganizationContacts} />
+      <Route path="/cash-count" component={CashCount} />
       <Route path="/documents" component={Documents} />
       <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
       <Route path="/documents/travel-expenses" component={TravelExpensesForm} />

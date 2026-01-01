@@ -583,14 +583,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Cash Count routes
   app.get("/api/cash-counts", requireAuth, async (req, res) => {
     try {
-      const { employeeId } = req.query;
-      let cashCounts;
-      if (employeeId && typeof employeeId === 'string') {
-        cashCounts = await storage.getCashCountsByEmployee(employeeId);
+      const isManager = req.session.role === "manager";
+      const employeeId = req.session.employeeId;
+      
+      if (isManager) {
+        const cashCounts = await storage.getCashCounts();
+        return res.json(cashCounts);
+      } else if (employeeId) {
+        const cashCounts = await storage.getCashCountsByEmployee(employeeId);
+        return res.json(cashCounts);
       } else {
-        cashCounts = await storage.getCashCounts();
+        return res.json([]);
       }
-      res.json(cashCounts);
     } catch (error) {
       console.error("Error fetching cash counts:", error);
       res.status(500).json({ error: "Failed to fetch cash counts" });
@@ -622,7 +626,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/cash-counts", requireAuth, async (req, res) => {
     try {
-      const validatedData = insertCashCountSchema.parse(req.body);
+      const employeeId = req.session.employeeId;
+      if (!employeeId) {
+        return res.status(400).json({ error: "Employee ID not found in session" });
+      }
+      const validatedData = insertCashCountSchema.parse({
+        ...req.body,
+        employeeId: employeeId,
+      });
       const cashCount = await storage.createCashCount(validatedData);
       res.status(201).json(cashCount);
     } catch (error) {
