@@ -24,7 +24,7 @@ export default function OrganizationLanding({ onLogin }: OrganizationLandingProp
   const { toast } = useToast();
 
   const { data: organization, isLoading: orgLoading, error: orgError } = useQuery<Organization>({
-    queryKey: ["/api/organizations", orgSlug],
+    queryKey: [`/api/organizations/${orgSlug}`],
     enabled: !!orgSlug,
   });
 

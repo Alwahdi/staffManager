@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { 
@@ -9,9 +10,11 @@ import {
   BarChart3, 
   Shield,
   CheckCircle,
-  ArrowRight
+  ArrowRight,
+  Building2
 } from "lucide-react";
 import logoImage from "@assets/Screenshot_2025-12-31_at_10.14.56_AM_1767197700359.png";
+import type { Organization } from "@shared/schema";
 
 const features = [
   {
@@ -55,6 +58,10 @@ const benefits = [
 ];
 
 export default function Landing() {
+  const { data: organizations = [] } = useQuery<Organization[]>({
+    queryKey: ["/api/organizations"],
+  });
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -120,6 +127,42 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {organizations.length > 0 && (
+        <section className="py-16 md:py-24">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
+                Our Organizations
+              </h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                Select your organization to access your portal
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto">
+              {organizations.filter(org => org.isActive).map((org) => (
+                <Link key={org.id} href={`/${org.slug}`} data-testid={`link-org-${org.slug}`}>
+                  <Card className="hover-elevate cursor-pointer h-full">
+                    <CardContent className="p-6 text-center">
+                      <div className="h-16 w-16 rounded-md bg-primary/10 flex items-center justify-center mx-auto mb-4">
+                        <Building2 className="h-8 w-8 text-primary" />
+                      </div>
+                      <h3 className="font-semibold text-lg mb-2" data-testid={`text-org-name-${org.slug}`}>{org.name}</h3>
+                      {org.description && (
+                        <p className="text-muted-foreground text-sm">{org.description}</p>
+                      )}
+                      <Button variant="outline" className="mt-4">
+                        Access Portal
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="py-16 md:py-24">
         <div className="container mx-auto px-4">
