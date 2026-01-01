@@ -17,7 +17,6 @@ import {
   Landmark,
   Banknote,
 } from "lucide-react";
-import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
   Sidebar,
   SidebarContent,
@@ -140,7 +139,7 @@ export function AppSidebar({ userRole }: AppSidebarProps) {
     <Sidebar>
       <SidebarHeader className="p-4">
         <div className="flex items-center justify-center py-2">
-          <img src={logoImage} alt="Purehands Logo" className="h-14 object-contain" />
+          <span className="text-xl font-bold text-sidebar-foreground">StaffCheckin</span>
         </div>
         <Badge 
           className={userRole === "manager" ? "bg-white text-sidebar mt-2" : "bg-white/90 text-sidebar font-medium mt-2"}
