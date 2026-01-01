@@ -78,7 +78,7 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/form-tracking" component={FormTracking} />
       <Route path="/form-status" component={FormStatus} />
       <Route path="/:orgSlug">
-        <Redirect to="/" />
+        <EmployeeDashboard />
       </Route>
       <Route component={NotFound} />
     </Switch>
@@ -127,7 +127,7 @@ function ManagerRouter() {
       <Route path="/masjid-outreach" component={MasjidOutreach} />
       <Route path="/organization-contacts" component={OrganizationContacts} />
       <Route path="/:orgSlug">
-        <Redirect to="/" />
+        <Dashboard isManager={true} />
       </Route>
       <Route component={NotFound} />
     </Switch>
