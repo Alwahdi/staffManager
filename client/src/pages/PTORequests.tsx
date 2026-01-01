@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { PTOCard } from "@/components/PTOCard";
 import { Button } from "@/components/ui/button";
-import { Plus, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Loader2, Calendar, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,13 +10,21 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { differenceInDays } from "date-fns";
+import { differenceInDays, format } from "date-fns";
 import type { PTORequest } from "@shared/schema";
 
 interface PTORequestsProps {
@@ -80,9 +88,15 @@ export default function PTORequests({ isManager = false }: PTORequestsProps) {
     });
   };
 
-  const getEmployeeName = (employeeId: string) => {
-    const emp = employees.find((e: any) => e.id === employeeId);
-    return emp?.name;
+  const currentEmployee = employees[0];
+  
+  // Filter to show only current employee's requests
+  const myPTORequests = ptoRequests.filter(r => r.employeeId === currentEmployee?.id);
+
+  const statusColors: Record<string, string> = {
+    pending: "bg-chart-4 text-white",
+    approved: "bg-chart-2 text-white",
+    rejected: "bg-destructive text-destructive-foreground",
   };
 
   if (isLoading) {
@@ -169,27 +183,58 @@ export default function PTORequests({ isManager = false }: PTORequestsProps) {
         </Dialog>
       </div>
 
-      {ptoRequests.length === 0 ? (
+      {myPTORequests.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           No PTO requests yet. Click "New Request" to submit a time off request.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {ptoRequests.map((request) => (
-            <PTOCard
-              key={request.id}
-              id={request.id}
-              startDate={new Date(request.startDate)}
-              endDate={new Date(request.endDate)}
-              leaveType={request.leaveType}
-              status={request.status as "pending" | "approved" | "rejected"}
-              duration={request.duration}
-              employeeName={getEmployeeName(request.employeeId)}
-              onView={() => console.log('View PTO', request.id)}
-            />
-          ))}
+        <div className="border rounded-md">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Leave Type</TableHead>
+                <TableHead>Start Date</TableHead>
+                <TableHead>End Date</TableHead>
+                <TableHead>Duration</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Reason</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {myPTORequests.map((request) => (
+                <TableRow key={request.id} data-testid={`row-pto-${request.id}`}>
+                  <TableCell className="font-medium">{request.leaveType}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      {format(new Date(request.startDate), "MMM dd, yyyy")}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      {format(new Date(request.endDate), "MMM dd, yyyy")}
+                    </div>
+                  </TableCell>
+                  <TableCell>{request.duration} day{request.duration !== 1 ? 's' : ''}</TableCell>
+                  <TableCell>
+                    <Badge className={statusColors[request.status]}>
+                      {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="max-w-[200px] truncate text-muted-foreground">
+                    {request.reason || "-"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
+
+      <div className="text-sm text-muted-foreground">
+        Showing {myPTORequests.length} request{myPTORequests.length !== 1 ? 's' : ''}
+      </div>
     </div>
   );
 }
