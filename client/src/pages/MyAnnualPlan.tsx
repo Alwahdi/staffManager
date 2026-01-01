@@ -90,7 +90,7 @@ export default function MyAnnualPlan() {
   const [editedValues, setEditedValues] = useState<EditedValues>({});
   const [hasChanges, setHasChanges] = useState(false);
   const { toast } = useToast();
-  const currentYear = new Date().getFullYear();
+  const currentYear = 2026;
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
