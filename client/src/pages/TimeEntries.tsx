@@ -144,10 +144,10 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
         </Select>
         <Select value={filters.project} onValueChange={(v) => setFilters({ ...filters, project: v })}>
           <SelectTrigger className="w-[180px]" data-testid="filter-project">
-            <SelectValue placeholder="Project" />
+            <SelectValue placeholder="Event Type" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Projects</SelectItem>
+            <SelectItem value="all">All Event Types</SelectItem>
             {uniqueProjects.map((project) => (
               <SelectItem key={project} value={project}>{project}</SelectItem>
             ))}
@@ -178,7 +178,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Project</TableHead>
+                <TableHead>Event Type</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Status</TableHead>
@@ -296,7 +296,7 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
               <div className="bg-muted p-4 rounded-md space-y-3 text-sm">
                 <div className="flex items-center gap-2">
                   <Briefcase className="h-4 w-4 text-primary" />
-                  <span className="text-muted-foreground">Project/Event Type:</span>
+                  <span className="text-muted-foreground">Event Type:</span>
                   <span className="font-semibold">{viewEntry.project}</span>
                 </div>
                 <div className="flex items-center gap-2">
