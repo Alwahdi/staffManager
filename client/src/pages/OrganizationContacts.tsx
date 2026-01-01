@@ -588,6 +588,8 @@ export default function OrganizationContactsPage() {
     region: "West",
     organizationType: "masjid",
     notes: "",
+    contactName: "",
+    contactRole: "primary",
   });
 
   const { data: entries = [], isLoading } = useQuery<MasjidOutreach[]>({
@@ -596,7 +598,17 @@ export default function OrganizationContactsPage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      return apiRequest("POST", "/api/masjid-outreach", data);
+      const { contactName, contactRole, ...orgData } = data;
+      const response = await apiRequest("POST", "/api/masjid-outreach", orgData);
+      const newOrg = await response.json();
+      if (contactName.trim() && newOrg.id) {
+        await apiRequest("POST", "/api/outreach-contacts", {
+          organizationId: newOrg.id,
+          contactName: contactName,
+          identityType: contactRole,
+        });
+      }
+      return newOrg;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/masjid-outreach/region", selectedRegion] });
@@ -631,6 +643,8 @@ export default function OrganizationContactsPage() {
       region: "West",
       organizationType: "masjid",
       notes: "",
+      contactName: "",
+      contactRole: "primary",
     });
   };
 
@@ -683,9 +697,9 @@ export default function OrganizationContactsPage() {
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Add New Masjid or Non-Profit Center</DialogTitle>
+              <DialogTitle>Add New Organization</DialogTitle>
               <DialogDescription>
-                Enter the details of the organization to add to the outreach list.
+                Enter the organization details and primary contact information.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4 pt-4">
@@ -830,6 +844,43 @@ export default function OrganizationContactsPage() {
                   placeholder="Any additional notes..."
                   data-testid="input-notes"
                 />
+              </div>
+
+              <div className="border-t pt-4 mt-4">
+                <h4 className="font-medium mb-3">Primary Contact (Optional)</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="contactName">Contact Name</Label>
+                    <Input
+                      id="contactName"
+                      value={formData.contactName}
+                      onChange={(e) => setFormData({ ...formData, contactName: e.target.value })}
+                      placeholder="Enter contact name"
+                      data-testid="input-contact-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="contactRole">Role</Label>
+                    <Select
+                      value={formData.contactRole}
+                      onValueChange={(value) => setFormData({ ...formData, contactRole: value })}
+                    >
+                      <SelectTrigger data-testid="select-contact-role">
+                        <SelectValue placeholder="Select role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="primary">Primary Contact</SelectItem>
+                        <SelectItem value="secondary">Secondary Contact</SelectItem>
+                        <SelectItem value="imam">Imam</SelectItem>
+                        <SelectItem value="president">President</SelectItem>
+                        <SelectItem value="treasurer">Treasurer</SelectItem>
+                        <SelectItem value="owner">Owner</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-4">
