@@ -1,6 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -16,22 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Target, Plus, Loader2, Edit2 } from "lucide-react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Target, Loader2, Save, Calendar } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { AnnualPlanItem, Employee } from "@shared/schema";
@@ -71,7 +58,6 @@ const EVENT_TYPES = [
 ];
 
 const MONTHS = [
-  { value: "all", label: "All Months" },
   { value: "jan", label: "January" },
   { value: "feb", label: "February" },
   { value: "mar", label: "March" },
@@ -86,31 +72,23 @@ const MONTHS = [
   { value: "dec", label: "December" },
 ];
 
-const planItemSchema = z.object({
-  eventType: z.string().min(1, "Event type is required"),
-  eventsOrPeople: z.number().min(0).default(0),
-  expectedPerEventPerson: z.number().min(0).default(0),
-  goal: z.number().min(0).default(0),
-  jan: z.number().min(0).default(0),
-  feb: z.number().min(0).default(0),
-  mar: z.number().min(0).default(0),
-  apr: z.number().min(0).default(0),
-  may: z.number().min(0).default(0),
-  jun: z.number().min(0).default(0),
-  jul: z.number().min(0).default(0),
-  aug: z.number().min(0).default(0),
-  sep: z.number().min(0).default(0),
-  oct: z.number().min(0).default(0),
-  nov: z.number().min(0).default(0),
-  dec: z.number().min(0).default(0),
-});
+type MonthKey = "jan" | "feb" | "mar" | "apr" | "may" | "jun" | "jul" | "aug" | "sep" | "oct" | "nov" | "dec";
 
-type PlanItemFormData = z.infer<typeof planItemSchema>;
+interface EditedValues {
+  [eventType: string]: {
+    numEvents: number;
+    numPeople: number;
+    expectedPerPerson: number;
+    goal: number;
+  };
+}
 
 export default function MyAnnualPlan() {
-  const [selectedMonth, setSelectedMonth] = useState("all");
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<AnnualPlanItem | null>(null);
+  const currentMonthIndex = new Date().getMonth();
+  const currentMonthValue = MONTHS[currentMonthIndex]?.value || "jan";
+  const [selectedMonth, setSelectedMonth] = useState<MonthKey>(currentMonthValue as MonthKey);
+  const [editedValues, setEditedValues] = useState<EditedValues>({});
+  const [hasChanges, setHasChanges] = useState(false);
   const { toast } = useToast();
   const currentYear = new Date().getFullYear();
 
@@ -123,102 +101,106 @@ export default function MyAnnualPlan() {
   });
 
   const currentEmployee = employees[0];
-  const myPlanItems = planItems.filter(item => 
-    item.employeeId === currentEmployee?.id || 
-    (item.region === currentEmployee?.region && !item.employeeId)
-  );
 
-  const form = useForm<PlanItemFormData>({
-    resolver: zodResolver(planItemSchema),
-    defaultValues: {
-      eventType: "",
-      eventsOrPeople: 0,
-      expectedPerEventPerson: 0,
-      goal: 0,
-      jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 0,
-      jul: 0, aug: 0, sep: 0, oct: 0, nov: 0, dec: 0,
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (data: PlanItemFormData) => {
-      return apiRequest("POST", "/api/annual-plan", {
-        ...data,
-        region: currentEmployee?.region || "West",
-        year: currentYear,
-        employeeId: currentEmployee?.id,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/annual-plan"] });
-      setIsAddDialogOpen(false);
-      form.reset();
-      toast({ title: "Plan item added successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to add plan item", variant: "destructive" });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<PlanItemFormData> }) => {
-      return apiRequest("PATCH", `/api/annual-plan/${id}`, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/annual-plan"] });
-      setEditingItem(null);
-      toast({ title: "Plan item updated successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to update plan item", variant: "destructive" });
-    },
-  });
-
-  const handleSubmit = (data: PlanItemFormData) => {
-    if (editingItem) {
-      updateMutation.mutate({ id: editingItem.id, data });
-    } else {
-      createMutation.mutate(data);
+  const getRowData = (eventType: string) => {
+    if (editedValues[eventType]) {
+      return editedValues[eventType];
     }
-  };
-
-  const openEditDialog = (item: AnnualPlanItem) => {
-    setEditingItem(item);
-    form.reset({
-      eventType: item.eventType,
-      eventsOrPeople: item.eventsOrPeople || 0,
-      expectedPerEventPerson: item.expectedPerEventPerson || 0,
-      goal: item.goal || 0,
-      jan: item.jan || 0,
-      feb: item.feb || 0,
-      mar: item.mar || 0,
-      apr: item.apr || 0,
-      may: item.may || 0,
-      jun: item.jun || 0,
-      jul: item.jul || 0,
-      aug: item.aug || 0,
-      sep: item.sep || 0,
-      oct: item.oct || 0,
-      nov: item.nov || 0,
-      dec: item.dec || 0,
-    });
-  };
-
-  const getMonthValue = (item: AnnualPlanItem, month: string): number => {
-    const monthMap: Record<string, keyof AnnualPlanItem> = {
-      jan: "jan", feb: "feb", mar: "mar", apr: "apr",
-      may: "may", jun: "jun", jul: "jul", aug: "aug",
-      sep: "sep", oct: "oct", nov: "nov", dec: "dec",
+    
+    const existingItem = planItems.find(
+      item => item.eventType === eventType && 
+      (item.employeeId === currentEmployee?.id || 
+       (item.region === currentEmployee?.region && !item.employeeId))
+    );
+    
+    const monthValue = existingItem ? (existingItem[selectedMonth] as number) || 0 : 0;
+    
+    return {
+      numEvents: existingItem?.eventsOrPeople || 0,
+      numPeople: monthValue,
+      expectedPerPerson: existingItem?.expectedPerEventPerson || 0,
+      goal: existingItem?.goal || 0,
     };
-    return (item[monthMap[month]] as number) || 0;
   };
 
-  const filteredItems = selectedMonth === "all" 
-    ? myPlanItems 
-    : myPlanItems.filter(item => getMonthValue(item, selectedMonth) > 0);
+  const handleValueChange = (eventType: string, field: string, value: number) => {
+    const currentData = getRowData(eventType);
+    setEditedValues(prev => ({
+      ...prev,
+      [eventType]: {
+        ...currentData,
+        [field]: value,
+      },
+    }));
+    setHasChanges(true);
+  };
 
-  const totalGoal = myPlanItems.reduce((sum, item) => sum + (item.goal || 0), 0);
-  const totalEvents = myPlanItems.reduce((sum, item) => sum + (item.eventsOrPeople || 0), 0);
+  const handleMonthChange = (month: string) => {
+    setSelectedMonth(month as MonthKey);
+    setEditedValues({});
+    setHasChanges(false);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const promises = Object.entries(editedValues)
+        .filter(([_, data]) => data.numEvents > 0 || data.numPeople > 0 || data.expectedPerPerson > 0 || data.goal > 0)
+        .map(([eventType, data]) => {
+          const existingItem = planItems.find(
+            item => item.eventType === eventType && 
+            item.employeeId === currentEmployee?.id
+          );
+          
+          const monthData = {
+            [selectedMonth]: data.numPeople,
+          };
+
+          if (existingItem) {
+            return apiRequest("PATCH", `/api/annual-plan/${existingItem.id}`, {
+              eventsOrPeople: data.numEvents,
+              expectedPerEventPerson: data.expectedPerPerson,
+              goal: data.goal,
+              ...monthData,
+            });
+          } else {
+            return apiRequest("POST", "/api/annual-plan", {
+              eventType,
+              eventsOrPeople: data.numEvents,
+              expectedPerEventPerson: data.expectedPerPerson,
+              goal: data.goal,
+              region: currentEmployee?.region || "West",
+              year: currentYear,
+              employeeId: currentEmployee?.id,
+              ...monthData,
+            });
+          }
+        });
+      
+      return Promise.all(promises);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/annual-plan"] });
+      setEditedValues({});
+      setHasChanges(false);
+      toast({ title: "Plan saved successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to save plan", variant: "destructive" });
+    },
+  });
+
+  const handleSave = () => {
+    saveMutation.mutate();
+  };
+
+  const allRowData = EVENT_TYPES.map(eventType => ({
+    eventType,
+    ...getRowData(eventType),
+  }));
+
+  const totalEvents = allRowData.reduce((sum, row) => sum + row.numEvents, 0);
+  const totalPeople = allRowData.reduce((sum, row) => sum + row.numPeople, 0);
+  const totalGoal = allRowData.reduce((sum, row) => sum + row.goal, 0);
 
   if (isLoading) {
     return (
@@ -237,162 +219,48 @@ export default function MyAnnualPlan() {
             My Annual Plan
           </h1>
           <p className="text-muted-foreground">
-            Track your fundraising goals and activities for {currentYear}
+            Fill out your monthly fundraising plan for {currentYear}
           </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
-          <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-            <SelectTrigger className="w-[160px]" data-testid="select-month-filter">
-              <SelectValue placeholder="Filter by month" />
-            </SelectTrigger>
-            <SelectContent>
-              {MONTHS.map(month => (
-                <SelectItem key={month.value} value={month.value}>
-                  {month.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-add-plan-item">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Plan Item
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Add New Plan Item</DialogTitle>
-              </DialogHeader>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="eventType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Event Type</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-event-type">
-                              <SelectValue placeholder="Select event type" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {EVENT_TYPES.map(type => (
-                              <SelectItem key={type} value={type}>{type}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="grid grid-cols-3 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="eventsOrPeople"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel># of Events/People</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              {...field} 
-                              onChange={e => field.onChange(Number(e.target.value))}
-                              data-testid="input-events-people"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="expectedPerEventPerson"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Expected $/Event</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              {...field} 
-                              onChange={e => field.onChange(Number(e.target.value))}
-                              data-testid="input-expected-amount"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="goal"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Goal ($)</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              {...field} 
-                              onChange={e => field.onChange(Number(e.target.value))}
-                              data-testid="input-goal"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <div className="pt-4">
-                    <Label className="text-sm font-medium">Monthly Targets (Optional)</Label>
-                    <div className="grid grid-cols-4 gap-3 mt-2">
-                      {MONTHS.slice(1).map(month => (
-                        <FormField
-                          key={month.value}
-                          control={form.control}
-                          name={month.value as keyof PlanItemFormData}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel className="text-xs">{month.label.slice(0, 3)}</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  type="number" 
-                                  className="h-8 text-sm"
-                                  {...field}
-                                  value={field.value as number}
-                                  onChange={e => field.onChange(Number(e.target.value))}
-                                  data-testid={`input-${month.value}`}
-                                />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-4">
-                    <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-plan">
-                      {createMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                      Add Item
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            </DialogContent>
-          </Dialog>
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-muted-foreground" />
+            <Select value={selectedMonth} onValueChange={handleMonthChange}>
+              <SelectTrigger className="w-[160px]" data-testid="select-month">
+                <SelectValue placeholder="Select month" />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTHS.map(month => (
+                  <SelectItem key={month.value} value={month.value}>
+                    {month.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button 
+            onClick={handleSave}
+            disabled={!hasChanges || saveMutation.isPending}
+            data-testid="button-save-plan"
+          >
+            {saveMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4 mr-2" />
+            )}
+            Save Plan
+          </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card data-testid="card-total-items">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card data-testid="card-selected-month">
           <CardContent className="pt-4 pb-4">
             <div className="text-center">
-              <p className="text-2xl font-bold">{myPlanItems.length}</p>
-              <p className="text-sm text-muted-foreground">Plan Items</p>
+              <p className="text-lg font-bold text-primary">
+                {MONTHS.find(m => m.value === selectedMonth)?.label}
+              </p>
+              <p className="text-sm text-muted-foreground">Selected Month</p>
             </div>
           </CardContent>
         </Card>
@@ -400,7 +268,15 @@ export default function MyAnnualPlan() {
           <CardContent className="pt-4 pb-4">
             <div className="text-center">
               <p className="text-2xl font-bold">{totalEvents}</p>
-              <p className="text-sm text-muted-foreground">Total Events/People</p>
+              <p className="text-sm text-muted-foreground">Total Events</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-total-people">
+          <CardContent className="pt-4 pb-4">
+            <div className="text-center">
+              <p className="text-2xl font-bold">{totalPeople}</p>
+              <p className="text-sm text-muted-foreground">Total People</p>
             </div>
           </CardContent>
         </Card>
@@ -416,8 +292,8 @@ export default function MyAnnualPlan() {
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg">
-            {selectedMonth === "all" ? "All Plan Items" : `${MONTHS.find(m => m.value === selectedMonth)?.label} Plan Items`}
+          <CardTitle className="text-lg flex items-center gap-2">
+            Monthly Plan - {MONTHS.find(m => m.value === selectedMonth)?.label} {currentYear}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -425,200 +301,94 @@ export default function MyAnnualPlan() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-primary/5">
-                  <TableHead className="font-semibold">Event Type</TableHead>
-                  <TableHead className="text-right font-semibold"># Events/People</TableHead>
-                  <TableHead className="text-right font-semibold">Expected $/Event</TableHead>
-                  <TableHead className="text-right font-semibold">Goal</TableHead>
-                  {selectedMonth !== "all" && (
-                    <TableHead className="text-right font-semibold">
-                      {MONTHS.find(m => m.value === selectedMonth)?.label} Target
-                    </TableHead>
-                  )}
-                  <TableHead className="w-[60px]"></TableHead>
+                  <TableHead className="font-semibold min-w-[300px]">Event Type</TableHead>
+                  <TableHead className="text-center font-semibold w-[100px]"># of Events</TableHead>
+                  <TableHead className="text-center font-semibold w-[120px]"># of People</TableHead>
+                  <TableHead className="text-center font-semibold w-[140px]">Expected $/Person</TableHead>
+                  <TableHead className="text-center font-semibold w-[120px]">Goal ($)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={selectedMonth === "all" ? 5 : 6} className="text-center py-8 text-muted-foreground">
-                      No plan items found. Click "Add Plan Item" to get started.
+                {allRowData.map((row, index) => (
+                  <TableRow 
+                    key={row.eventType}
+                    className={index % 2 === 0 ? "bg-green-50/50 dark:bg-green-950/20" : ""}
+                    data-testid={`row-event-${index}`}
+                  >
+                    <TableCell className="font-medium text-sm">{row.eventType}</TableCell>
+                    <TableCell className="p-1">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={row.numEvents || ""}
+                        onChange={(e) => handleValueChange(row.eventType, "numEvents", Number(e.target.value) || 0)}
+                        className="h-8 text-center text-sm"
+                        data-testid={`input-events-${index}`}
+                      />
+                    </TableCell>
+                    <TableCell className="p-1">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={row.numPeople || ""}
+                        onChange={(e) => handleValueChange(row.eventType, "numPeople", Number(e.target.value) || 0)}
+                        className="h-8 text-center text-sm"
+                        data-testid={`input-people-${index}`}
+                      />
+                    </TableCell>
+                    <TableCell className="p-1">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={row.expectedPerPerson || ""}
+                        onChange={(e) => handleValueChange(row.eventType, "expectedPerPerson", Number(e.target.value) || 0)}
+                        className="h-8 text-center text-sm"
+                        data-testid={`input-expected-${index}`}
+                      />
+                    </TableCell>
+                    <TableCell className="p-1">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={row.goal || ""}
+                        onChange={(e) => handleValueChange(row.eventType, "goal", Number(e.target.value) || 0)}
+                        className="h-8 text-center text-sm"
+                        data-testid={`input-goal-${index}`}
+                      />
                     </TableCell>
                   </TableRow>
-                ) : (
-                  <>
-                    {filteredItems.map((item, index) => (
-                      <TableRow 
-                        key={item.id} 
-                        className={index % 2 === 0 ? "bg-green-50/50 dark:bg-green-950/20" : ""}
-                        data-testid={`row-plan-item-${item.id}`}
-                      >
-                        <TableCell className="font-medium">{item.eventType}</TableCell>
-                        <TableCell className="text-right">{item.eventsOrPeople || 0}</TableCell>
-                        <TableCell className="text-right">
-                          ${(item.expectedPerEventPerson || 0).toLocaleString()}
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
-                          ${(item.goal || 0).toLocaleString()}
-                        </TableCell>
-                        {selectedMonth !== "all" && (
-                          <TableCell className="text-right">
-                            ${getMonthValue(item, selectedMonth).toLocaleString()}
-                          </TableCell>
-                        )}
-                        <TableCell>
-                          <Dialog open={editingItem?.id === item.id} onOpenChange={(open) => !open && setEditingItem(null)}>
-                            <DialogTrigger asChild>
-                              <Button 
-                                size="icon" 
-                                variant="ghost"
-                                onClick={() => openEditDialog(item)}
-                                data-testid={`button-edit-${item.id}`}
-                              >
-                                <Edit2 className="h-4 w-4" />
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                              <DialogHeader>
-                                <DialogTitle>Edit Plan Item</DialogTitle>
-                              </DialogHeader>
-                              <Form {...form}>
-                                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-                                  <FormField
-                                    control={form.control}
-                                    name="eventType"
-                                    render={({ field }) => (
-                                      <FormItem>
-                                        <FormLabel>Event Type</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                          <FormControl>
-                                            <SelectTrigger>
-                                              <SelectValue placeholder="Select event type" />
-                                            </SelectTrigger>
-                                          </FormControl>
-                                          <SelectContent>
-                                            {EVENT_TYPES.map(type => (
-                                              <SelectItem key={type} value={type}>{type}</SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                      </FormItem>
-                                    )}
-                                  />
-                                  <div className="grid grid-cols-3 gap-4">
-                                    <FormField
-                                      control={form.control}
-                                      name="eventsOrPeople"
-                                      render={({ field }) => (
-                                        <FormItem>
-                                          <FormLabel># of Events/People</FormLabel>
-                                          <FormControl>
-                                            <Input 
-                                              type="number" 
-                                              {...field} 
-                                              onChange={e => field.onChange(Number(e.target.value))}
-                                            />
-                                          </FormControl>
-                                          <FormMessage />
-                                        </FormItem>
-                                      )}
-                                    />
-                                    <FormField
-                                      control={form.control}
-                                      name="expectedPerEventPerson"
-                                      render={({ field }) => (
-                                        <FormItem>
-                                          <FormLabel>Expected $/Event</FormLabel>
-                                          <FormControl>
-                                            <Input 
-                                              type="number" 
-                                              {...field} 
-                                              onChange={e => field.onChange(Number(e.target.value))}
-                                            />
-                                          </FormControl>
-                                          <FormMessage />
-                                        </FormItem>
-                                      )}
-                                    />
-                                    <FormField
-                                      control={form.control}
-                                      name="goal"
-                                      render={({ field }) => (
-                                        <FormItem>
-                                          <FormLabel>Goal ($)</FormLabel>
-                                          <FormControl>
-                                            <Input 
-                                              type="number" 
-                                              {...field} 
-                                              onChange={e => field.onChange(Number(e.target.value))}
-                                            />
-                                          </FormControl>
-                                          <FormMessage />
-                                        </FormItem>
-                                      )}
-                                    />
-                                  </div>
-                                  <div className="pt-4">
-                                    <Label className="text-sm font-medium">Monthly Targets</Label>
-                                    <div className="grid grid-cols-4 gap-3 mt-2">
-                                      {MONTHS.slice(1).map(month => (
-                                        <FormField
-                                          key={month.value}
-                                          control={form.control}
-                                          name={month.value as keyof PlanItemFormData}
-                                          render={({ field }) => (
-                                            <FormItem>
-                                              <FormLabel className="text-xs">{month.label.slice(0, 3)}</FormLabel>
-                                              <FormControl>
-                                                <Input 
-                                                  type="number" 
-                                                  className="h-8 text-sm"
-                                                  {...field}
-                                                  value={field.value as number}
-                                                  onChange={e => field.onChange(Number(e.target.value))}
-                                                />
-                                              </FormControl>
-                                            </FormItem>
-                                          )}
-                                        />
-                                      ))}
-                                    </div>
-                                  </div>
-                                  <div className="flex justify-end gap-2 pt-4">
-                                    <Button type="button" variant="outline" onClick={() => setEditingItem(null)}>
-                                      Cancel
-                                    </Button>
-                                    <Button type="submit" disabled={updateMutation.isPending}>
-                                      {updateMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                                      Save Changes
-                                    </Button>
-                                  </div>
-                                </form>
-                              </Form>
-                            </DialogContent>
-                          </Dialog>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    <TableRow className="bg-primary/10 font-bold">
-                      <TableCell>Total</TableCell>
-                      <TableCell className="text-right">{totalEvents}</TableCell>
-                      <TableCell className="text-right">-</TableCell>
-                      <TableCell className="text-right">${totalGoal.toLocaleString()}</TableCell>
-                      {selectedMonth !== "all" && (
-                        <TableCell className="text-right">
-                          ${filteredItems.reduce((sum, item) => sum + getMonthValue(item, selectedMonth), 0).toLocaleString()}
-                        </TableCell>
-                      )}
-                      <TableCell></TableCell>
-                    </TableRow>
-                  </>
-                )}
+                ))}
+                <TableRow className="bg-primary/10 font-bold">
+                  <TableCell className="font-bold">Total</TableCell>
+                  <TableCell className="text-center font-bold">{totalEvents}</TableCell>
+                  <TableCell className="text-center font-bold">{totalPeople}</TableCell>
+                  <TableCell className="text-center font-bold">-</TableCell>
+                  <TableCell className="text-center font-bold">${totalGoal.toLocaleString()}</TableCell>
+                </TableRow>
               </TableBody>
             </Table>
           </div>
         </CardContent>
       </Card>
+
+      {hasChanges && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <Button 
+            size="lg"
+            onClick={handleSave}
+            disabled={saveMutation.isPending}
+            className="shadow-lg"
+            data-testid="button-save-floating"
+          >
+            {saveMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4 mr-2" />
+            )}
+            Save Changes
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
