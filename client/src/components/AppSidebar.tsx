@@ -109,6 +109,12 @@ const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
     ],
   },
   {
+    group: "Outreach",
+    items: [
+      { title: "Business Contacts", url: "/businesses", icon: Building2 },
+    ],
+  },
+  {
     group: "Documents",
     items: [
       { title: "Forms", url: "/documents", icon: FileText },

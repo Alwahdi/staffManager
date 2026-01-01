@@ -32,6 +32,7 @@ import FormTracking from "@/pages/FormTracking";
 import FormHistory from "@/pages/FormHistory";
 import MasjidOutreach from "@/pages/MasjidOutreach";
 import MyAnnualPlan from "@/pages/MyAnnualPlan";
+import Businesses from "@/pages/Businesses";
 import Login from "@/pages/Login";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
@@ -61,6 +62,7 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       </Route>
       <Route path="/my-fundraising" component={MyFundraisingEvents} />
       <Route path="/my-annual-plan" component={MyAnnualPlan} />
+      <Route path="/businesses" component={Businesses} />
       <Route path="/documents" component={Documents} />
       <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
       <Route path="/documents/travel-expenses" component={TravelExpensesForm} />
