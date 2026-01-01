@@ -85,11 +85,6 @@ Preferred communication style: Simple, everyday language.
 - drizzle-kit for database migrations (`npm run db:push`)
 
 **Email Service** (for Cash Count PDF notifications):
-- Uses nodemailer and pdfkit for generating and emailing cash count PDFs
-- Requires SMTP configuration via environment variables:
-  - `SMTP_HOST` - SMTP server host (e.g., smtp.gmail.com)
-  - `SMTP_PORT` - SMTP port (default: 587)
-  - `SMTP_USER` - SMTP username/email
-  - `SMTP_PASS` - SMTP password or app-specific password
-  - `SMTP_FROM` - From email address (optional, defaults to SMTP_USER)
-  - `HR_EMAIL` - Recipient email for cash count PDFs (default: mohawow@gmail.com)
+- Uses Resend and pdfkit for generating and emailing cash count PDFs
+- Requires RESEND_API_KEY environment variable (get from resend.com)
+- HR_EMAIL - Recipient email for cash count PDFs (default: mohawow@gmail.com)

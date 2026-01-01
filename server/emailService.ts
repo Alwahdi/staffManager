@@ -1,8 +1,9 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 import PDFDocument from "pdfkit";
 import { CashCount } from "@shared/schema";
 
 const HR_EMAIL = process.env.HR_EMAIL || "mohawow@gmail.com";
+const FROM_EMAIL = process.env.FROM_EMAIL || "PurehandsTracker <onboarding@resend.dev>";
 
 interface CashCountFormData {
   masjidPlace?: string;
@@ -115,35 +116,22 @@ export async function sendCashCountEmail(
   employeeName: string,
   pdfBuffer: Buffer
 ): Promise<boolean> {
-  const smtpHost = process.env.SMTP_HOST;
-  const smtpPort = parseInt(process.env.SMTP_PORT || "587");
-  const smtpUser = process.env.SMTP_USER;
-  const smtpPass = process.env.SMTP_PASS;
-  const fromEmail = process.env.SMTP_FROM || smtpUser;
+  const resendApiKey = process.env.RESEND_API_KEY;
 
-  if (!smtpHost || !smtpUser || !smtpPass) {
-    console.log("SMTP not configured. Skipping email send.");
+  if (!resendApiKey) {
+    console.log("Resend API key not configured. Skipping email send.");
     console.log("Cash Count PDF would be sent to:", HR_EMAIL);
     return false;
   }
 
-  const transporter = nodemailer.createTransport({
-    host: smtpHost,
-    port: smtpPort,
-    secure: smtpPort === 465,
-    auth: {
-      user: smtpUser,
-      pass: smtpPass,
-    },
-  });
-
+  const resend = new Resend(resendApiKey);
   const formData = cashCount.formData as CashCountFormData;
   const date = new Date(cashCount.date).toLocaleDateString();
 
   try {
-    await transporter.sendMail({
-      from: fromEmail,
-      to: HR_EMAIL,
+    const { data, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: [HR_EMAIL],
       subject: `Cash Count Submission - ${formData.masjidPlace || "Unknown Location"} - ${date}`,
       html: `
         <h2>New Cash Count Submission</h2>
@@ -160,13 +148,17 @@ export async function sendCashCountEmail(
       attachments: [
         {
           filename: `CashCount_${date.replace(/\//g, "-")}_${formData.masjidPlace?.replace(/\s+/g, "_") || "Report"}.pdf`,
-          content: pdfBuffer,
-          contentType: "application/pdf",
+          content: pdfBuffer.toString("base64"),
         },
       ],
     });
 
-    console.log("Cash Count email sent successfully to:", HR_EMAIL);
+    if (error) {
+      console.error("Resend error:", error);
+      return false;
+    }
+
+    console.log("Cash Count email sent successfully to:", HR_EMAIL, "Email ID:", data?.id);
     return true;
   } catch (error) {
     console.error("Failed to send cash count email:", error);
