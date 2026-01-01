@@ -178,7 +178,6 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Employee</TableHead>
                 <TableHead>Project</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead>Priority</TableHead>
@@ -195,7 +194,6 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
                       {format(new Date(entry.date), "MMM dd, yyyy")}
                     </div>
                   </TableCell>
-                  <TableCell>{getEmployeeName(entry.employeeId)}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Briefcase className="h-4 w-4 text-muted-foreground" />
@@ -284,15 +282,9 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground text-xs">Employee</p>
-                  <p className="font-medium">{getEmployeeName(viewEntry.employeeId)}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground text-xs">Date</p>
-                  <p className="font-medium">{format(new Date(viewEntry.date), "MMM dd, yyyy")}</p>
-                </div>
+              <div className="text-sm">
+                <p className="text-muted-foreground text-xs">Date</p>
+                <p className="font-medium">{format(new Date(viewEntry.date), "MMM dd, yyyy")}</p>
               </div>
 
               <div className="bg-muted p-3 rounded-md space-y-2 text-sm">
