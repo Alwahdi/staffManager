@@ -35,6 +35,7 @@ import MyAnnualPlan from "@/pages/MyAnnualPlan";
 import OrganizationContacts from "@/pages/OrganizationContacts";
 import CashCount from "@/pages/CashCount";
 import Login from "@/pages/Login";
+import Landing from "@/pages/Landing";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -218,7 +219,16 @@ function AppContent() {
   }
 
   if (!userInfo) {
-    return <Login onLogin={handleLogin} />;
+    return (
+      <Switch>
+        <Route path="/login">
+          <Login onLogin={handleLogin} />
+        </Route>
+        <Route>
+          <Landing />
+        </Route>
+      </Switch>
+    );
   }
 
   return <AuthenticatedApp userInfo={userInfo} onLogout={handleLogout} />;
