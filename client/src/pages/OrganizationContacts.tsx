@@ -796,11 +796,11 @@ export default function OrganizationContactsPage() {
                   <Building2 className="h-4 w-4 mr-2" />
                   Details
                 </TabsTrigger>
-                <TabsTrigger value="contacts" disabled={!createdOrg} data-testid="add-tab-contacts">
+                <TabsTrigger value="contacts" data-testid="add-tab-contacts">
                   <User className="h-4 w-4 mr-2" />
                   Contacts ({addDialogContacts.length})
                 </TabsTrigger>
-                <TabsTrigger value="visits" disabled={!createdOrg} data-testid="add-tab-visits">
+                <TabsTrigger value="visits" data-testid="add-tab-visits">
                   <History className="h-4 w-4 mr-2" />
                   Visits ({addDialogVisits.length})
                 </TabsTrigger>
