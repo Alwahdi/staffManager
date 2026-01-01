@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Calendar, MapPin, Briefcase, Search, Check, X, Eye } from "lucide-react";
+import { Loader2, Calendar, MapPin, Briefcase, Search, Check, X, Eye, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -282,29 +282,46 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
                 </Badge>
               </div>
 
-              <div className="text-sm">
-                <p className="text-muted-foreground text-xs">Date</p>
-                <p className="font-medium">{format(new Date(viewEntry.date), "MMM dd, yyyy")}</p>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground text-xs">Activity Date</p>
+                  <p className="font-medium">{format(new Date(viewEntry.date), "EEEE, MMMM dd, yyyy")}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-xs">Hours</p>
+                  <p className="font-medium">{viewEntry.hours} hour{viewEntry.hours !== 1 ? 's' : ''}</p>
+                </div>
               </div>
 
-              <div className="bg-muted p-3 rounded-md space-y-2 text-sm">
+              <div className="bg-muted p-4 rounded-md space-y-3 text-sm">
                 <div className="flex items-center gap-2">
-                  <Briefcase className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">Project:</span>
+                  <Briefcase className="h-4 w-4 text-primary" />
+                  <span className="text-muted-foreground">Project/Event Type:</span>
                   <span className="font-semibold">{viewEntry.project}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <MapPin className="h-4 w-4 text-primary" />
                   <span className="text-muted-foreground">Location:</span>
-                  <span>{viewEntry.location}</span>
+                  <span className="font-medium">{viewEntry.location}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-primary" />
+                  <span className="text-muted-foreground">Duration:</span>
+                  <span className="font-medium">{viewEntry.hours} hour{viewEntry.hours !== 1 ? 's' : ''}</span>
                 </div>
                 {viewEntry.description && (
-                  <div className="mt-2 pt-2 border-t">
-                    <p className="text-muted-foreground text-xs mb-1">Description</p>
-                    <p>{viewEntry.description}</p>
+                  <div className="mt-2 pt-3 border-t">
+                    <p className="text-muted-foreground text-xs mb-1">Description / Notes</p>
+                    <p className="whitespace-pre-wrap">{viewEntry.description}</p>
                   </div>
                 )}
               </div>
+
+              {viewEntry.createdAt && (
+                <div className="text-xs text-muted-foreground">
+                  Submitted on {format(new Date(viewEntry.createdAt), "MMMM dd, yyyy 'at' h:mm a")}
+                </div>
+              )}
 
               {isManager && viewEntry.status === "pending" && (
                 <div className="flex flex-wrap gap-2 pt-2">
