@@ -103,6 +103,12 @@ const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
     ],
   },
   {
+    group: "Planning",
+    items: [
+      { title: "My Annual Plan", url: "/my-annual-plan", icon: Target },
+    ],
+  },
+  {
     group: "Documents",
     items: [
       { title: "Forms", url: "/documents", icon: FileText },

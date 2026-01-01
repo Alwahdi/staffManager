@@ -106,6 +106,7 @@ export const annualPlanItems = pgTable("annual_plan_items", {
   nov: real("nov").default(0),
   dec: real("dec").default(0),
   sortOrder: integer("sort_order").default(0),
+  employeeId: varchar("employee_id"),
 });
 
 export const formSubmissions = pgTable("form_submissions", {
