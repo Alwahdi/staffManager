@@ -40,6 +40,7 @@ import OrganizationLanding from "@/pages/OrganizationLanding";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Redirect } from "wouter";
 
 type UserRole = "employee" | "manager" | null;
 
@@ -76,6 +77,9 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/documents/cash-count" component={CashCountForm} />
       <Route path="/form-tracking" component={FormTracking} />
       <Route path="/form-status" component={FormStatus} />
+      <Route path="/:orgSlug">
+        <Redirect to="/" />
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -122,6 +126,9 @@ function ManagerRouter() {
       <Route path="/form-status" component={FormStatus} />
       <Route path="/masjid-outreach" component={MasjidOutreach} />
       <Route path="/organization-contacts" component={OrganizationContacts} />
+      <Route path="/:orgSlug">
+        <Redirect to="/" />
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
