@@ -75,6 +75,7 @@ const managerMenuItems: { group: string; items: MenuItem[] }[] = [
     items: [
       { title: "Fundraising", url: "/fundraising", icon: Heart },
       { title: "Masjid Outreach", url: "/masjid-outreach", icon: Building2 },
+      { title: "Organization Contacts", url: "/organization-contacts", icon: Landmark },
       { title: "Donation Boxes", url: "/donation-boxes", icon: Package, comingSoon: true },
       { title: "Partner Orgs", url: "/partner-orgs", icon: Handshake, comingSoon: true },
     ],
