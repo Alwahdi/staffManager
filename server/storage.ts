@@ -54,6 +54,7 @@ export interface IStorage {
   updateFundraisingEvent(id: string, event: Partial<InsertFundraisingEvent>): Promise<FundraisingEvent | undefined>;
   
   getAnnualPlanItems(region: string, year: number): Promise<AnnualPlanItem[]>;
+  getAllAnnualPlanItems(year: number): Promise<AnnualPlanItem[]>;
   createAnnualPlanItem(item: InsertAnnualPlanItem): Promise<AnnualPlanItem>;
   updateAnnualPlanItem(id: string, item: Partial<InsertAnnualPlanItem>): Promise<AnnualPlanItem | undefined>;
   deleteAnnualPlanItem(id: string): Promise<boolean>;
@@ -230,6 +231,12 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(annualPlanItems)
       .where(and(eq(annualPlanItems.region, region), eq(annualPlanItems.year, year)))
       .orderBy(asc(annualPlanItems.sortOrder));
+  }
+
+  async getAllAnnualPlanItems(year: number): Promise<AnnualPlanItem[]> {
+    return db.select().from(annualPlanItems)
+      .where(eq(annualPlanItems.year, year))
+      .orderBy(asc(annualPlanItems.region), asc(annualPlanItems.sortOrder));
   }
 
   async createAnnualPlanItem(item: InsertAnnualPlanItem): Promise<AnnualPlanItem> {

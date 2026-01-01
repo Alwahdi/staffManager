@@ -35,8 +35,10 @@ interface AnnualPlanProps {
 }
 
 const regions = ["Northeast", "Southwest", "West", "Southeast", "Midwest"] as const;
+const allRegions = ["all", ...regions] as const;
 
 const regionColors: Record<string, string> = {
+  all: "bg-primary",
   Northeast: "bg-blue-500",
   Southwest: "bg-orange-500",
   West: "bg-purple-500",
@@ -81,7 +83,7 @@ const MONTHS = [
 export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlanProps) {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedRegion, setSelectedRegion] = useState<string>(userRegion || "Northeast");
+  const [selectedRegion, setSelectedRegion] = useState<string>(isManager ? "all" : (userRegion || "Northeast"));
   const [selectedYear] = useState<number>(2026);
   const [selectedMonth, setSelectedMonth] = useState<string>("jan");
   const [viewItem, setViewItem] = useState<AnnualPlanItem | null>(null);
@@ -433,7 +435,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {regions.map(region => (
+        {(isManager ? allRegions : regions).map(region => (
           <Button
             key={region}
             variant={selectedRegion === region ? "default" : "outline"}
@@ -442,7 +444,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
             data-testid={`button-region-${region.toLowerCase()}`}
           >
             <div className={`h-3 w-3 rounded-full ${regionColors[region]}`}></div>
-            {region}
+            {region === "all" ? "All Regions" : region}
           </Button>
         ))}
       </div>
@@ -542,6 +544,9 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                       <Table>
                         <TableHeader>
                           <TableRow className="bg-muted/50">
+                            {selectedRegion === "all" && (
+                              <TableHead className="font-semibold">Region</TableHead>
+                            )}
                             <TableHead className="font-semibold min-w-[200px]">Event Type</TableHead>
                             <TableHead className="text-right font-semibold">Events/People</TableHead>
                             <TableHead className="text-right font-semibold">Expected $/Event</TableHead>
@@ -565,6 +570,14 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                             
                             return (
                               <TableRow key={item.id} data-testid={`row-detail-${item.id}`}>
+                                {selectedRegion === "all" && (
+                                  <TableCell>
+                                    <div className="flex items-center gap-2">
+                                      <div className={`h-3 w-3 rounded-full ${regionColors[item.region] || "bg-muted"}`}></div>
+                                      <span className="text-sm">{item.region}</span>
+                                    </div>
+                                  </TableCell>
+                                )}
                                 <TableCell className="font-medium">
                                   <Badge variant="outline" className="text-xs whitespace-normal text-left">
                                     {getEventTypeLabel(item.eventType)}
@@ -611,6 +624,7 @@ export default function AnnualPlan({ isManager = false, userRegion }: AnnualPlan
                             );
                           })}
                           <TableRow className="bg-muted/50 font-bold">
+                            {selectedRegion === "all" && <TableCell></TableCell>}
                             <TableCell>Monthly Total</TableCell>
                             <TableCell className="text-right">
                               {planItems.reduce((s, i) => s + (i.eventsOrPeople || 0), 0)}

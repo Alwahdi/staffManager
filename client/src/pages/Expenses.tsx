@@ -213,6 +213,7 @@ export default function Expenses({ isManager = false }: ExpensesProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
+                {isManager && <TableHead>Employee</TableHead>}
                 <TableHead>Description</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Payment Method</TableHead>
@@ -226,6 +227,11 @@ export default function Expenses({ isManager = false }: ExpensesProps) {
                   <TableCell className="font-medium" data-testid="text-date">
                     {format(new Date(expense.date), "MMM dd, yyyy")}
                   </TableCell>
+                  {isManager && (
+                    <TableCell data-testid="text-employee">
+                      {employees.find(e => e.id === expense.employeeId)?.name || "Unknown"}
+                    </TableCell>
+                  )}
                   <TableCell data-testid="text-description">
                     <div className="flex items-center gap-2">
                       <span>{expense.description}</span>

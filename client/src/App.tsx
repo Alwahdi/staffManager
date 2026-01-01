@@ -119,6 +119,7 @@ function ManagerRouter() {
       <Route path="/form-tracking" component={FormTracking} />
       <Route path="/form-status" component={FormStatus} />
       <Route path="/masjid-outreach" component={MasjidOutreach} />
+      <Route path="/organization-contacts" component={OrganizationContacts} />
       <Route component={NotFound} />
     </Switch>
   );

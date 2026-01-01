@@ -410,8 +410,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const region = req.params.region;
       const year = parseInt(req.params.year);
-      const items = await storage.getAnnualPlanItems(region, year);
-      res.json(items);
+      
+      if (region === "all") {
+        const items = await storage.getAllAnnualPlanItems(year);
+        res.json(items);
+      } else {
+        const items = await storage.getAnnualPlanItems(region, year);
+        res.json(items);
+      }
     } catch (error) {
       console.error("Error fetching annual plan:", error);
       res.status(500).json({ error: "Failed to fetch annual plan" });
