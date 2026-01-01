@@ -772,7 +772,7 @@ export default function OrganizationContactsPage() {
             Manage outreach to mosques, non-profits, and businesses in West Region
           </p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={(open) => !open && handleCloseAddDialog()}>
+        <Dialog open={isAddDialogOpen} onOpenChange={(open) => open ? setIsAddDialogOpen(true) : handleCloseAddDialog()}>
           <DialogTrigger asChild>
             <Button data-testid="button-add-organization">
               <Plus className="h-4 w-4 mr-2" />
