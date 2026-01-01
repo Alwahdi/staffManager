@@ -36,6 +36,7 @@ import OrganizationContacts from "@/pages/OrganizationContacts";
 import CashCount from "@/pages/CashCount";
 import Login from "@/pages/Login";
 import Landing from "@/pages/Landing";
+import OrganizationLanding from "@/pages/OrganizationLanding";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -223,6 +224,9 @@ function AppContent() {
       <Switch>
         <Route path="/login">
           <Login onLogin={handleLogin} />
+        </Route>
+        <Route path="/:orgSlug">
+          <OrganizationLanding onLogin={handleLogin} />
         </Route>
         <Route>
           <Landing />

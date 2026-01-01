@@ -13,12 +13,17 @@ import {
   type PlanEventDetail, type InsertPlanEventDetail,
   type CashCount, type InsertCashCount,
   type CashCountVersion, type InsertCashCountVersion,
-  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits, planEventDetails, cashCounts, cashCountVersions
+  type Organization, type InsertOrganization,
+  users, employees, timeEntries, expenses, ptoRequests, fundraisingEvents, annualPlanItems, formSubmissions, masjidOutreach, outreachContacts, outreachVisits, planEventDetails, cashCounts, cashCountVersions, organizations
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, asc, desc } from "drizzle-orm";
 
 export interface IStorage {
+  getOrganizations(): Promise<Organization[]>;
+  getOrganizationBySlug(slug: string): Promise<Organization | undefined>;
+  createOrganization(org: InsertOrganization): Promise<Organization>;
+  
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
@@ -100,6 +105,20 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  async getOrganizations(): Promise<Organization[]> {
+    return db.select().from(organizations).where(eq(organizations.isActive, true));
+  }
+
+  async getOrganizationBySlug(slug: string): Promise<Organization | undefined> {
+    const [org] = await db.select().from(organizations).where(eq(organizations.slug, slug));
+    return org;
+  }
+
+  async createOrganization(org: InsertOrganization): Promise<Organization> {
+    const [newOrg] = await db.insert(organizations).values(org).returning();
+    return newOrg;
+  }
+
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
