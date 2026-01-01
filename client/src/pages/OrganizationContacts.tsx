@@ -610,14 +610,15 @@ export default function OrganizationContactsPage() {
       }
       return newOrg;
     },
-    onSuccess: () => {
+    onSuccess: (newOrg) => {
       queryClient.invalidateQueries({ queryKey: ["/api/masjid-outreach/region", selectedRegion] });
       setIsAddDialogOpen(false);
       resetForm();
       toast({
         title: "Success",
-        description: "New organization added successfully.",
+        description: "Organization created! You can now add more contacts and visits.",
       });
+      setSelectedOrganization(newOrg);
     },
     onError: () => {
       toast({
