@@ -15,9 +15,9 @@ interface LoginProps {
 
 export default function Login({ onLogin }: LoginProps) {
   const [employeeEmail, setEmployeeEmail] = useState("employee@purehands.org");
-  const [employeePassword, setEmployeePassword] = useState("employee123");
+  const [employeePassword, setEmployeePassword] = useState("");
   const [adminEmail, setAdminEmail] = useState("admin@purehands.org");
-  const [adminPassword, setAdminPassword] = useState("admin123");
+  const [adminPassword, setAdminPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -125,9 +125,6 @@ export default function Login({ onLogin }: LoginProps) {
                   {isLoading ? "Signing in..." : "Sign in as Employee"}
                 </Button>
               </form>
-              <p className="text-xs text-muted-foreground text-center">
-                Demo: employee@purehands.org / employee123
-              </p>
             </TabsContent>
             
             <TabsContent value="admin" className="space-y-4 mt-6">
@@ -160,9 +157,6 @@ export default function Login({ onLogin }: LoginProps) {
                   {isLoading ? "Signing in..." : "Sign in as Admin"}
                 </Button>
               </form>
-              <p className="text-xs text-muted-foreground text-center">
-                Demo: admin@purehands.org / admin123
-              </p>
             </TabsContent>
           </Tabs>
         </CardContent>
