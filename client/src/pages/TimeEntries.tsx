@@ -1,102 +1,188 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Loader2, Calendar, MapPin, Briefcase, Search, Check, X, Eye, Clock } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Loader2, Calendar, CheckCircle, XCircle, Clock, FileText, Heart, Briefcase, Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { format } from "date-fns";
-import { useToast } from "@/hooks/use-toast";
-import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { TimeEntry } from "@shared/schema";
+import { format, formatDistanceToNow } from "date-fns";
+import type { TimeEntry, FormSubmission, FundraisingEvent, PTORequest, Expense } from "@shared/schema";
 
 interface TimeEntriesProps {
   isManager?: boolean;
 }
 
-export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
-  const [filters, setFilters] = useState({
-    search: "",
-    status: "all",
-    project: "all",
-    priority: "all",
-  });
-  const [viewEntry, setViewEntry] = useState<TimeEntry | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const { toast } = useToast();
+interface ActivityItem {
+  id: string;
+  type: "activity" | "form" | "fundraising" | "pto" | "expense";
+  title: string;
+  description: string;
+  date: Date;
+  status: string;
+  details?: string;
+}
 
-  const { data: timeEntries = [], isLoading } = useQuery<TimeEntry[]>({
-    queryKey: ["/api/time-entries"],
-  });
+export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
+  const [filterType, setFilterType] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
 
   const { data: employees = [] } = useQuery<any[]>({
     queryKey: ["/api/employees"],
   });
 
-  const approveMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest("PATCH", `/api/time-entries/${id}`, { status: "approved" });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
-      toast({ title: "Approved", description: "Activity has been approved." });
-      setIsDialogOpen(false);
-    },
+  const { data: timeEntries = [], isLoading: loadingTime } = useQuery<TimeEntry[]>({
+    queryKey: ["/api/time-entries"],
   });
 
-  const rejectMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest("PATCH", `/api/time-entries/${id}`, { status: "rejected" });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
-      toast({ title: "Rejected", description: "Activity has been rejected.", variant: "destructive" });
-      setIsDialogOpen(false);
-    },
+  const { data: formSubmissions = [], isLoading: loadingForms } = useQuery<FormSubmission[]>({
+    queryKey: ["/api/form-submissions"],
   });
 
-  const getEmployeeName = (employeeId: string) => {
-    const emp = employees.find((e: any) => e.id === employeeId);
-    return emp?.name || "Unknown";
-  };
-
-  const statusColors: Record<string, string> = {
-    pending: "bg-chart-4 text-white",
-    approved: "bg-chart-2 text-white",
-    rejected: "bg-destructive text-destructive-foreground",
-  };
-
-  const priorityColors: Record<string, string> = {
-    high: "bg-red-500/10 text-red-600 dark:text-red-400",
-    medium: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400",
-    low: "bg-green-500/10 text-green-600 dark:text-green-400",
-  };
-
-  const filteredEntries = timeEntries.filter((entry) => {
-    const matchesSearch = 
-      entry.project.toLowerCase().includes(filters.search.toLowerCase()) ||
-      entry.location.toLowerCase().includes(filters.search.toLowerCase()) ||
-      (entry.description || "").toLowerCase().includes(filters.search.toLowerCase()) ||
-      getEmployeeName(entry.employeeId).toLowerCase().includes(filters.search.toLowerCase());
-    
-    const matchesStatus = filters.status === "all" || entry.status === filters.status;
-    const matchesProject = filters.project === "all" || entry.project === filters.project;
-    const matchesPriority = filters.priority === "all" || entry.priority === filters.priority;
-
-    return matchesSearch && matchesStatus && matchesProject && matchesPriority;
+  const { data: fundraisingEvents = [], isLoading: loadingFundraising } = useQuery<FundraisingEvent[]>({
+    queryKey: ["/api/fundraising-events"],
   });
 
-  const uniqueProjects = Array.from(new Set(timeEntries.map(e => e.project)));
-  const pendingCount = timeEntries.filter(e => e.status === "pending").length;
+  const { data: ptoRequests = [], isLoading: loadingPTO } = useQuery<PTORequest[]>({
+    queryKey: ["/api/pto-requests"],
+  });
+
+  const { data: expenses = [], isLoading: loadingExpenses } = useQuery<Expense[]>({
+    queryKey: ["/api/expenses"],
+  });
+
+  const isLoading = loadingTime || loadingForms || loadingFundraising || loadingPTO || loadingExpenses;
+
+  const currentEmployee = employees[0];
+
+  const myTimeEntries = timeEntries.filter(t => t.employeeId === currentEmployee?.id);
+  const myFormSubmissions = formSubmissions.filter(f => f.employeeId === currentEmployee?.id);
+  const myFundraisingEvents = fundraisingEvents.filter(f => f.employeeId === currentEmployee?.id);
+  const myPTORequests = ptoRequests.filter(p => p.employeeId === currentEmployee?.id);
+  const myExpenses = expenses.filter(e => e.employeeId === currentEmployee?.id);
+
+  const allActivities: ActivityItem[] = [];
+
+  myTimeEntries.forEach(entry => {
+    allActivities.push({
+      id: `activity-${entry.id}`,
+      type: "activity",
+      title: entry.project,
+      description: `${entry.location} - ${entry.hours} hour${entry.hours !== 1 ? 's' : ''}`,
+      date: new Date(entry.createdAt || entry.date),
+      status: entry.status,
+      details: entry.description || undefined,
+    });
+  });
+
+  myFormSubmissions.forEach(form => {
+    allActivities.push({
+      id: `form-${form.id}`,
+      type: "form",
+      title: `${form.formType} Form`,
+      description: form.formType,
+      date: new Date(form.createdAt || form.submittedAt),
+      status: form.status,
+    });
+  });
+
+  myFundraisingEvents.forEach(event => {
+    allActivities.push({
+      id: `fundraising-${event.id}`,
+      type: "fundraising",
+      title: `Fundraising: ${event.type}`,
+      description: `${event.venue} - Goal: $${event.goal?.toLocaleString()}`,
+      date: new Date(event.createdAt || event.date),
+      status: event.status,
+      details: event.collected ? `Collected: $${event.collected.toLocaleString()}` : undefined,
+    });
+  });
+
+  myPTORequests.forEach(pto => {
+    allActivities.push({
+      id: `pto-${pto.id}`,
+      type: "pto",
+      title: `PTO: ${pto.leaveType}`,
+      description: `${pto.duration} day${pto.duration !== 1 ? 's' : ''} off`,
+      date: new Date(pto.createdAt || pto.startDate),
+      status: pto.status,
+      details: pto.reason || undefined,
+    });
+  });
+
+  myExpenses.forEach(expense => {
+    allActivities.push({
+      id: `expense-${expense.id}`,
+      type: "expense",
+      title: `Expense: $${expense.amount?.toFixed(2)}`,
+      description: expense.description,
+      date: new Date(expense.createdAt || expense.date),
+      status: expense.status,
+      details: expense.category || undefined,
+    });
+  });
+
+  const sortedActivities = allActivities.sort((a, b) => b.date.getTime() - a.date.getTime());
+
+  const filteredActivities = sortedActivities.filter(activity => {
+    const matchesType = filterType === "all" || activity.type === filterType;
+    const matchesStatus = filterStatus === "all" || activity.status === filterStatus;
+    return matchesType && matchesStatus;
+  });
+
+  const getStatusIcon = (status: string) => {
+    if (status === "approved") return <CheckCircle className="h-4 w-4 text-green-500" />;
+    if (status === "rejected") return <XCircle className="h-4 w-4 text-red-500" />;
+    return <Clock className="h-4 w-4 text-yellow-500" />;
+  };
+
+  const getStatusBadge = (status: string) => {
+    const colors: Record<string, string> = {
+      pending: "bg-chart-4 text-white",
+      approved: "bg-chart-2 text-white",
+      rejected: "bg-destructive text-destructive-foreground",
+    };
+    return (
+      <Badge className={colors[status] || "bg-muted"}>
+        {status.charAt(0).toUpperCase() + status.slice(1)}
+      </Badge>
+    );
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "activity": return <Briefcase className="h-4 w-4" />;
+      case "form": return <FileText className="h-4 w-4" />;
+      case "fundraising": return <Heart className="h-4 w-4" />;
+      case "pto": return <Calendar className="h-4 w-4" />;
+      case "expense": return <span className="text-sm font-bold">$</span>;
+      default: return <Briefcase className="h-4 w-4" />;
+    }
+  };
+
+  const getTypeBadge = (type: string) => {
+    const labels: Record<string, string> = {
+      activity: "Activity",
+      form: "Form",
+      fundraising: "Fundraising",
+      pto: "PTO",
+      expense: "Expense",
+    };
+    const colors: Record<string, string> = {
+      activity: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+      form: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+      fundraising: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+      pto: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
+      expense: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
+    };
+    return (
+      <Badge variant="outline" className={colors[type]}>
+        {labels[type]}
+      </Badge>
+    );
+  };
+
+  const pendingCount = allActivities.filter(a => a.status === "pending").length;
+  const approvedCount = allActivities.filter(a => a.status === "approved").length;
 
   if (isLoading) {
     return (
@@ -108,32 +194,50 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold mb-2">Activity Log</h1>
-          <p className="text-muted-foreground">View and manage all work activities</p>
-        </div>
-        {isManager && pendingCount > 0 && (
-          <Badge className="bg-chart-4 text-white">
-            {pendingCount} Pending Approval{pendingCount > 1 ? "s" : ""}
-          </Badge>
-        )}
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold mb-2">My Activity History</h1>
+        <p className="text-muted-foreground">Track all your submissions, events, and requests</p>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search activities..."
-            value={filters.search}
-            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-            className="pl-9"
-            data-testid="input-search"
-          />
-        </div>
-        <Select value={filters.status} onValueChange={(v) => setFilters({ ...filters, status: v })}>
+      <div className="grid grid-cols-3 gap-4">
+        <Card data-testid="card-total">
+          <CardContent className="pt-4 pb-4 text-center">
+            <p className="text-2xl font-bold">{allActivities.length}</p>
+            <p className="text-sm text-muted-foreground">Total Activities</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-pending">
+          <CardContent className="pt-4 pb-4 text-center">
+            <p className="text-2xl font-bold text-yellow-600">{pendingCount}</p>
+            <p className="text-sm text-muted-foreground">Pending</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-approved">
+          <CardContent className="pt-4 pb-4 text-center">
+            <p className="text-2xl font-bold text-green-600">{approvedCount}</p>
+            <p className="text-sm text-muted-foreground">Approved</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="flex items-center gap-3 flex-wrap">
+        <Filter className="h-4 w-4 text-muted-foreground" />
+        <Select value={filterType} onValueChange={setFilterType}>
+          <SelectTrigger className="w-[160px]" data-testid="filter-type">
+            <SelectValue placeholder="All Types" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            <SelectItem value="activity">Activities</SelectItem>
+            <SelectItem value="form">Forms</SelectItem>
+            <SelectItem value="fundraising">Fundraising</SelectItem>
+            <SelectItem value="pto">PTO</SelectItem>
+            <SelectItem value="expense">Expenses</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterStatus} onValueChange={setFilterStatus}>
           <SelectTrigger className="w-[140px]" data-testid="filter-status">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder="All Status" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
@@ -142,213 +246,52 @@ export default function TimeEntries({ isManager = false }: TimeEntriesProps) {
             <SelectItem value="rejected">Rejected</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={filters.project} onValueChange={(v) => setFilters({ ...filters, project: v })}>
-          <SelectTrigger className="w-[180px]" data-testid="filter-project">
-            <SelectValue placeholder="Event Type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Event Types</SelectItem>
-            {uniqueProjects.map((project) => (
-              <SelectItem key={project} value={project}>{project}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={filters.priority} onValueChange={(v) => setFilters({ ...filters, priority: v })}>
-          <SelectTrigger className="w-[140px]" data-testid="filter-priority">
-            <SelectValue placeholder="Priority" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Priority</SelectItem>
-            <SelectItem value="high">High</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="low">Low</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
 
-      {filteredEntries.length === 0 ? (
+      {filteredActivities.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
-          {timeEntries.length === 0 
-            ? "No activities logged yet."
-            : "No activities match your filters."}
+          No activities found. Start by submitting an activity, form, or request.
         </div>
       ) : (
-        <div className="border rounded-md">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Event Type</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredEntries.map((entry) => (
-                <TableRow key={entry.id} data-testid={`row-activity-${entry.id}`}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {format(new Date(entry.date), "MMM dd, yyyy")}
+        <Card>
+          <ScrollArea className="h-[500px]">
+            <div className="divide-y">
+              {filteredActivities.map((activity) => (
+                <div
+                  key={activity.id}
+                  className="flex items-start gap-4 p-4 hover-elevate"
+                  data-testid={`activity-${activity.id}`}
+                >
+                  <div className="p-2 bg-muted rounded-md mt-0.5">
+                    {getTypeIcon(activity.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <span className="font-medium">{activity.title}</span>
+                      {getStatusIcon(activity.status)}
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Briefcase className="h-4 w-4 text-muted-foreground" />
-                      {entry.project}
+                    <p className="text-sm text-muted-foreground">{activity.description}</p>
+                    {activity.details && (
+                      <p className="text-xs text-muted-foreground mt-1">{activity.details}</p>
+                    )}
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      {getTypeBadge(activity.type)}
+                      {getStatusBadge(activity.status)}
+                      <span className="text-xs text-muted-foreground">
+                        {format(activity.date, "MMM dd, yyyy")} ({formatDistanceToNow(activity.date, { addSuffix: true })})
+                      </span>
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
-                      {entry.location}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={priorityColors[entry.priority]} variant="outline">
-                      {entry.priority.charAt(0).toUpperCase() + entry.priority.slice(1)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={statusColors[entry.status]} data-testid={`badge-status-${entry.status}`}>
-                      {entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => { setViewEntry(entry); setIsDialogOpen(true); }}
-                        data-testid={`button-view-${entry.id}`}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      {isManager && entry.status === "pending" && (
-                        <>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-950"
-                            onClick={() => approveMutation.mutate(entry.id)}
-                            disabled={approveMutation.isPending}
-                            data-testid={`button-approve-${entry.id}`}
-                          >
-                            {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
-                            onClick={() => rejectMutation.mutate(entry.id)}
-                            disabled={rejectMutation.isPending}
-                            data-testid={`button-reject-${entry.id}`}
-                          >
-                            {rejectMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                  </div>
+                </div>
               ))}
-            </TableBody>
-          </Table>
-        </div>
+            </div>
+          </ScrollArea>
+        </Card>
       )}
 
       <div className="text-sm text-muted-foreground">
-        Showing {filteredEntries.length} of {timeEntries.length} activities
+        Showing {filteredActivities.length} of {allActivities.length} activities
       </div>
-
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-lg" data-testid="dialog-activity-details">
-          <DialogHeader>
-            <div className="flex items-center gap-2">
-              <Briefcase className="h-5 w-5 text-primary" />
-              <DialogTitle>Activity Details</DialogTitle>
-            </div>
-          </DialogHeader>
-          {viewEntry && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge className={statusColors[viewEntry.status]}>
-                  {viewEntry.status.charAt(0).toUpperCase() + viewEntry.status.slice(1)}
-                </Badge>
-                <Badge className={priorityColors[viewEntry.priority]} variant="outline">
-                  {viewEntry.priority.charAt(0).toUpperCase() + viewEntry.priority.slice(1)} Priority
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground text-xs">Activity Date</p>
-                  <p className="font-medium">{format(new Date(viewEntry.date), "EEEE, MMMM dd, yyyy")}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground text-xs">Hours</p>
-                  <p className="font-medium">{viewEntry.hours} hour{viewEntry.hours !== 1 ? 's' : ''}</p>
-                </div>
-              </div>
-
-              <div className="bg-muted p-4 rounded-md space-y-3 text-sm">
-                <div className="flex items-center gap-2">
-                  <Briefcase className="h-4 w-4 text-primary" />
-                  <span className="text-muted-foreground">Event Type:</span>
-                  <span className="font-semibold">{viewEntry.project}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-primary" />
-                  <span className="text-muted-foreground">Location:</span>
-                  <span className="font-medium">{viewEntry.location}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-primary" />
-                  <span className="text-muted-foreground">Duration:</span>
-                  <span className="font-medium">{viewEntry.hours} hour{viewEntry.hours !== 1 ? 's' : ''}</span>
-                </div>
-                {viewEntry.description && (
-                  <div className="mt-2 pt-3 border-t">
-                    <p className="text-muted-foreground text-xs mb-1">Description / Notes</p>
-                    <p className="whitespace-pre-wrap">{viewEntry.description}</p>
-                  </div>
-                )}
-              </div>
-
-              {viewEntry.createdAt && (
-                <div className="text-xs text-muted-foreground">
-                  Submitted on {format(new Date(viewEntry.createdAt), "MMMM dd, yyyy 'at' h:mm a")}
-                </div>
-              )}
-
-              {isManager && viewEntry.status === "pending" && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button
-                    onClick={() => approveMutation.mutate(viewEntry.id)}
-                    className="bg-chart-2 hover:bg-chart-2/90"
-                    disabled={approveMutation.isPending}
-                    data-testid="button-dialog-approve"
-                  >
-                    {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
-                    Approve
-                  </Button>
-                  <Button
-                    onClick={() => rejectMutation.mutate(viewEntry.id)}
-                    variant="destructive"
-                    disabled={rejectMutation.isPending}
-                    data-testid="button-dialog-reject"
-                  >
-                    {rejectMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <X className="h-4 w-4 mr-1" />}
-                    Reject
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
