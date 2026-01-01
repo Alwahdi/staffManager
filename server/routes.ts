@@ -21,6 +21,11 @@ import bcrypt from "bcrypt";
 import { generateCashCountPDF, sendCashCountEmail } from "./emailService";
 
 async function initializeDefaultUsers() {
+  if (process.env.NODE_ENV === "production" && !process.env.SEED_DEFAULT_USERS) {
+    console.log("Skipping default user creation in production (set SEED_DEFAULT_USERS=true to enable)");
+    return;
+  }
+  
   try {
     const existingAdmin = await storage.getUserByUsername("admin@purehands.org");
     if (!existingAdmin) {
@@ -112,10 +117,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/register", async (req, res) => {
     try {
-      const { username, password, role } = req.body;
+      const { username, password, role, adminCode } = req.body;
       
       if (!username || !password) {
         return res.status(400).json({ error: "Username and password are required", success: false });
+      }
+
+      const validAdminCode = process.env.ADMIN_REGISTRATION_CODE;
+      if (!validAdminCode) {
+        return res.status(503).json({ error: "Registration unavailable", success: false, message: "Admin registration is not configured. Please contact your system administrator." });
+      }
+      if (adminCode !== validAdminCode) {
+        return res.status(403).json({ error: "Invalid admin code", success: false, message: "Invalid registration code. Please contact your organization for the correct admin registration code." });
       }
 
       const existingUser = await storage.getUserByUsername(username);

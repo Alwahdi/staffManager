@@ -37,6 +37,7 @@ export default function Login({ onLogin }: LoginProps) {
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminConfirmPassword, setAdminConfirmPassword] = useState("");
+  const [adminCode, setAdminCode] = useState("");
   const { toast } = useToast();
 
   const handleEmployeeLogin = async (e: React.FormEvent) => {
@@ -94,10 +95,10 @@ export default function Login({ onLogin }: LoginProps) {
   const handleAdminSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!adminEmail || !adminPassword) {
+    if (!adminEmail || !adminPassword || !adminCode) {
       toast({
         title: "Missing Information",
-        description: "Please fill in all required fields.",
+        description: "Please fill in all required fields including the admin code.",
         variant: "destructive",
       });
       return;
@@ -118,6 +119,7 @@ export default function Login({ onLogin }: LoginProps) {
         username: adminEmail,
         password: adminPassword,
         role: "manager",
+        adminCode: adminCode,
       });
       const data = await response.json();
       if (data.success) {
@@ -129,6 +131,7 @@ export default function Login({ onLogin }: LoginProps) {
         setAdminEmail("");
         setAdminPassword("");
         setAdminConfirmPassword("");
+        setAdminCode("");
       } else {
         throw new Error(data.message || "Registration failed");
       }
@@ -277,6 +280,14 @@ export default function Login({ onLogin }: LoginProps) {
                     </button>
                   </div>
                   <form onSubmit={handleAdminSignup} className="space-y-3">
+                    <Input
+                      type="text"
+                      placeholder="Admin registration code"
+                      value={adminCode}
+                      onChange={(e) => setAdminCode(e.target.value)}
+                      data-testid="input-admin-code"
+                      required
+                    />
                     <Input
                       type="email"
                       placeholder="Admin email"
