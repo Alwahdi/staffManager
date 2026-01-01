@@ -33,7 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Building2, Plus, Phone, Mail, MapPin, DollarSign, Loader2, Search, Pencil, User, Trash2, Calendar, History } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { MasjidOutreach, OutreachContact, OutreachVisit } from "@shared/schema";
+import type { OrganizationContact, OutreachContact, OutreachVisit } from "@shared/schema";
 import { format } from "date-fns";
 
 const IDENTITY_TYPES = [
@@ -51,7 +51,7 @@ const IDENTITY_TYPES = [
 ];
 
 interface OrganizationModalProps {
-  organization: MasjidOutreach;
+  organization: OrganizationContact;
   isOpen: boolean;
   onClose: () => void;
   region: string;
@@ -570,10 +570,10 @@ function OrganizationModal({ organization, isOpen, onClose, region }: Organizati
 export default function OrganizationContactsPage() {
   const selectedRegion = "West";
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [selectedOrganization, setSelectedOrganization] = useState<MasjidOutreach | null>(null);
+  const [selectedOrganization, setSelectedOrganization] = useState<OrganizationContact | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [addDialogTab, setAddDialogTab] = useState("details");
-  const [createdOrg, setCreatedOrg] = useState<MasjidOutreach | null>(null);
+  const [createdOrg, setCreatedOrg] = useState<OrganizationContact | null>(null);
   const { toast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -607,7 +607,7 @@ export default function OrganizationContactsPage() {
     notes: "",
   });
 
-  const { data: entries = [], isLoading } = useQuery<MasjidOutreach[]>({
+  const { data: entries = [], isLoading } = useQuery<OrganizationContact[]>({
     queryKey: ["/api/masjid-outreach/region", selectedRegion],
   });
 

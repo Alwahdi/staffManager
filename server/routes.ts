@@ -9,7 +9,7 @@ import {
   insertFundraisingEventSchema,
   insertAnnualPlanItemSchema,
   insertFormSubmissionSchema,
-  insertMasjidOutreachSchema,
+  insertOrganizationContactsListSchema,
   insertOutreachContactSchema,
   insertOutreachVisitSchema,
   insertPlanEventDetailSchema,
@@ -774,7 +774,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Masjid Outreach routes
   app.get("/api/masjid-outreach", requireAuth, async (req, res) => {
     try {
-      const entries = await storage.getAllMasjidOutreach();
+      const entries = await storage.getAllOrganizationContact();
       res.json(entries);
     } catch (error) {
       console.error("Error fetching all masjid outreach:", error);
@@ -784,7 +784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/masjid-outreach/region/:region", requireAuth, async (req, res) => {
     try {
-      const entries = await storage.getMasjidOutreachByRegion(req.params.region);
+      const entries = await storage.getOrganizationContactByRegion(req.params.region);
       res.json(entries);
     } catch (error) {
       console.error("Error fetching masjid outreach:", error);
@@ -794,7 +794,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/masjid-outreach/:id", requireAuth, async (req, res) => {
     try {
-      const entry = await storage.getMasjidOutreach(req.params.id);
+      const entry = await storage.getOrganizationContact(req.params.id);
       if (!entry) {
         return res.status(404).json({ error: "Entry not found" });
       }
@@ -807,8 +807,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/masjid-outreach", requireAuth, async (req, res) => {
     try {
-      const validatedData = insertMasjidOutreachSchema.parse(req.body);
-      const entry = await storage.createMasjidOutreach(validatedData);
+      const validatedData = insertOrganizationContactsListSchema.parse(req.body);
+      const entry = await storage.createOrganizationContact(validatedData);
       res.status(201).json(entry);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -821,9 +821,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/masjid-outreach/:id", requireAuth, async (req, res) => {
     try {
-      const updateSchema = insertMasjidOutreachSchema.partial();
+      const updateSchema = insertOrganizationContactsListSchema.partial();
       const validatedData = updateSchema.parse(req.body);
-      const entry = await storage.updateMasjidOutreach(req.params.id, validatedData);
+      const entry = await storage.updateOrganizationContact(req.params.id, validatedData);
       if (!entry) {
         return res.status(404).json({ error: "Entry not found" });
       }
@@ -839,7 +839,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/masjid-outreach/:id", requireManager, async (req, res) => {
     try {
-      const deleted = await storage.deleteMasjidOutreach(req.params.id);
+      const deleted = await storage.deleteOrganizationContact(req.params.id);
       if (!deleted) {
         return res.status(404).json({ error: "Entry not found" });
       }
@@ -1092,7 +1092,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         submittedBy: omar.name,
       });
 
-      // Seed Organization Contacts (MasjidOutreach) for different regions
+      // Seed Organization Contacts (OrganizationContact) for different regions
       const organizationData = [
         {
           name: "Islamic Center of New York",
@@ -1209,7 +1209,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ];
 
       for (const org of organizationData) {
-        await storage.createMasjidOutreach(org);
+        await storage.createOrganizationContact(org);
       }
 
       res.json({ message: "Data seeded successfully", seeded: true, employeesCreated: createdEmployees.length, organizationsCreated: organizationData.length });

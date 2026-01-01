@@ -156,7 +156,7 @@ export const cashCountVersions = pgTable("cash_count_versions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const masjidOutreach = pgTable("masjid_outreach", {
+export const organizationContactsList = pgTable("organization_contacts_list", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   organizationId: varchar("organization_id"),
   name: text("name").notNull(),
@@ -284,7 +284,7 @@ export const insertFormSubmissionSchema = createInsertSchema(formSubmissions).om
   updatedAt: true,
 });
 
-export const insertMasjidOutreachSchema = createInsertSchema(masjidOutreach).omit({
+export const insertOrganizationContactsListSchema = createInsertSchema(organizationContactsList).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -353,8 +353,8 @@ export type InsertFormSubmission = z.infer<typeof insertFormSubmissionSchema>;
 export type FormSubmission = typeof formSubmissions.$inferSelect;
 export type FormType = z.infer<typeof formTypeEnum>;
 
-export type InsertMasjidOutreach = z.infer<typeof insertMasjidOutreachSchema>;
-export type MasjidOutreach = typeof masjidOutreach.$inferSelect;
+export type InsertOrganizationContact = z.infer<typeof insertOrganizationContactsListSchema>;
+export type OrganizationContact = typeof organizationContactsList.$inferSelect;
 
 export type InsertOutreachContact = z.infer<typeof insertOutreachContactSchema>;
 export type OutreachContact = typeof outreachContacts.$inferSelect;
