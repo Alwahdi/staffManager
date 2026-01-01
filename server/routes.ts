@@ -75,7 +75,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { username, password } = req.body;
+      const { username, password, nonprofit } = req.body;
       
       if (!username || !password) {
         return res.status(400).json({ error: "Username and password are required" });
@@ -94,6 +94,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.session.userId = user.id;
       req.session.role = user.role as "employee" | "manager";
       req.session.employeeId = user.employeeId || undefined;
+      req.session.orgSlug = nonprofit || undefined;
       
       let employeeRegion: string | undefined;
       if (user.employeeId) {
@@ -106,7 +107,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user: { 
           role: req.session.role,
           employeeId: req.session.employeeId,
-          region: employeeRegion
+          region: employeeRegion,
+          orgSlug: req.session.orgSlug
         } 
       });
     } catch (error) {
@@ -175,7 +177,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           role: req.session.role,
           employeeId: req.session.employeeId,
           region: employeeRegion,
-          name: employeeName
+          name: employeeName,
+          orgSlug: req.session.orgSlug
         } 
       });
     } else {

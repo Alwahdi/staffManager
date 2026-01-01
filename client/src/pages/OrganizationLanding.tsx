@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Organization } from "@shared/schema";
 
 interface OrganizationLandingProps {
-  onLogin: (role: "employee" | "manager", region?: string) => void;
+  onLogin: (role: "employee" | "manager", region?: string, orgSlug?: string) => void;
 }
 
 export default function OrganizationLanding({ onLogin }: OrganizationLandingProps) {
@@ -55,7 +55,7 @@ export default function OrganizationLanding({ onLogin }: OrganizationLandingProp
             console.log("Seed already completed:", seedError);
           }
         }
-        onLogin(data.user.role, data.user.region);
+        onLogin(data.user.role, data.user.region, orgSlug);
       } else {
         throw new Error("Login failed");
       }

@@ -15,7 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 interface LoginProps {
-  onLogin: (role: "employee" | "manager", region?: string) => void;
+  onLogin: (role: "employee" | "manager", region?: string, orgSlug?: string) => void;
 }
 
 const NONPROFITS = [
@@ -76,7 +76,7 @@ export default function Login({ onLogin }: LoginProps) {
             console.log("Seed already completed:", seedError);
           }
         }
-        onLogin(data.user.role, data.user.region);
+        onLogin(data.user.role, data.user.region, selectedNonprofit);
       } else {
         throw new Error("Login failed");
       }

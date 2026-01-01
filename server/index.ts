@@ -11,6 +11,7 @@ declare module "express-session" {
     userId: string;
     role: "employee" | "manager";
     employeeId?: string;
+    orgSlug?: string;
   }
 }
 

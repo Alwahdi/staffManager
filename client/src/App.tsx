@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient, apiRequest } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -47,6 +47,7 @@ type UserRole = "employee" | "manager" | null;
 interface UserInfo {
   role: "employee" | "manager";
   region?: string;
+  orgSlug?: string;
 }
 
 function EmployeeRouter({ userRegion }: { userRegion?: string }) {
@@ -136,10 +137,17 @@ function ManagerRouter() {
 
 function AuthenticatedApp({ userInfo, onLogout }: { userInfo: UserInfo; onLogout: () => void }) {
   const { toast } = useToast();
+  const [location, setLocation] = useLocation();
 
   const style = {
     "--sidebar-width": "16rem",
   };
+
+  useEffect(() => {
+    if (userInfo.orgSlug && location === "/") {
+      setLocation(`/${userInfo.orgSlug}`);
+    }
+  }, [userInfo.orgSlug, location, setLocation]);
 
   const handleLogout = async () => {
     try {
@@ -198,7 +206,8 @@ function AppContent() {
         if (data.authenticated && data.user?.role) {
           setUserInfo({
             role: data.user.role,
-            region: data.user.region
+            region: data.user.region,
+            orgSlug: data.user.orgSlug
           });
         }
       } catch (error) {
@@ -210,8 +219,8 @@ function AppContent() {
     checkSession();
   }, []);
 
-  const handleLogin = (role: "employee" | "manager", region?: string) => {
-    setUserInfo({ role, region });
+  const handleLogin = (role: "employee" | "manager", region?: string, orgSlug?: string) => {
+    setUserInfo({ role, region, orgSlug });
   };
 
   const handleLogout = () => {
