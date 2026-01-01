@@ -18,6 +18,7 @@ import {
 import { z } from "zod";
 import { requireAuth, requireManager } from "./auth";
 import bcrypt from "bcrypt";
+import { generateCashCountPDF, sendCashCountEmail } from "./emailService";
 
 async function initializeDefaultUsers() {
   try {
@@ -635,6 +636,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         employeeId: employeeId,
       });
       const cashCount = await storage.createCashCount(validatedData);
+      
+      // Get employee name for PDF and email
+      const employee = await storage.getEmployee(employeeId);
+      const employeeName = employee?.name || "Unknown Employee";
+      
+      // Generate PDF and send email to HR (async, don't wait)
+      generateCashCountPDF(cashCount, employeeName)
+        .then(pdfBuffer => sendCashCountEmail(cashCount, employeeName, pdfBuffer))
+        .then(sent => {
+          if (sent) {
+            console.log("Cash count PDF sent to HR successfully");
+          }
+        })
+        .catch(err => console.error("Error sending cash count email:", err));
+      
       res.status(201).json(cashCount);
     } catch (error) {
       if (error instanceof z.ZodError) {
