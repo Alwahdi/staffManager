@@ -572,6 +572,8 @@ export default function OrganizationContactsPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedOrganization, setSelectedOrganization] = useState<MasjidOutreach | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [addDialogTab, setAddDialogTab] = useState("details");
+  const [createdOrg, setCreatedOrg] = useState<MasjidOutreach | null>(null);
   const { toast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -588,37 +590,54 @@ export default function OrganizationContactsPage() {
     region: "West",
     organizationType: "masjid",
     notes: "",
+  });
+
+  const [addContact, setAddContact] = useState({
     contactName: "",
-    contactRole: "primary",
+    identityType: "primary",
+    title: "",
+    phone: "",
+    email: "",
+  });
+
+  const [addVisit, setAddVisit] = useState({
+    visitDate: format(new Date(), "yyyy-MM-dd"),
+    collectedAmount: 0,
+    visitedBy: "",
+    notes: "",
   });
 
   const { data: entries = [], isLoading } = useQuery<MasjidOutreach[]>({
     queryKey: ["/api/masjid-outreach/region", selectedRegion],
   });
 
+  const { data: addDialogContacts = [], isLoading: addContactsLoading } = useQuery<OutreachContact[]>({
+    queryKey: ["/api/outreach-contacts/organization", createdOrg?.id],
+    enabled: !!createdOrg?.id,
+  });
+
+  const { data: addDialogVisits = [], isLoading: addVisitsLoading } = useQuery<OutreachVisit[]>({
+    queryKey: ["/api/organization-visits/organization", createdOrg?.id],
+    enabled: !!createdOrg?.id,
+  });
+
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      const { contactName, contactRole, ...orgData } = data;
-      const response = await apiRequest("POST", "/api/masjid-outreach", orgData);
+      const response = await apiRequest("POST", "/api/masjid-outreach", data);
       const newOrg = await response.json();
-      if (contactName.trim() && newOrg.id) {
-        await apiRequest("POST", "/api/outreach-contacts", {
-          organizationId: newOrg.id,
-          contactName: contactName,
-          identityType: contactRole,
-        });
-      }
       return newOrg;
     },
     onSuccess: (newOrg) => {
       queryClient.invalidateQueries({ queryKey: ["/api/masjid-outreach/region", selectedRegion] });
-      setIsAddDialogOpen(false);
-      resetForm();
+      setCreatedOrg(newOrg);
+      setFormData({
+        ...formData,
+        ...newOrg,
+      });
       toast({
         title: "Success",
-        description: "Organization created! You can now add more contacts and visits.",
+        description: "Organization created! You can now add contacts and visits.",
       });
-      setSelectedOrganization(newOrg);
     },
     onError: () => {
       toast({
@@ -626,6 +645,63 @@ export default function OrganizationContactsPage() {
         description: "Failed to add organization. Please try again.",
         variant: "destructive",
       });
+    },
+  });
+
+  const updateCreatedOrgMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      if (!createdOrg?.id) return;
+      return apiRequest("PATCH", `/api/masjid-outreach/${createdOrg.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/masjid-outreach/region", selectedRegion] });
+      toast({ title: "Details saved" });
+    },
+  });
+
+  const addContactMutation = useMutation({
+    mutationFn: async (data: typeof addContact) => {
+      if (!createdOrg?.id) return;
+      return apiRequest("POST", "/api/outreach-contacts", {
+        organizationId: createdOrg.id,
+        ...data,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/outreach-contacts/organization", createdOrg?.id] });
+      setAddContact({ contactName: "", identityType: "primary", title: "", phone: "", email: "" });
+      toast({ title: "Contact added" });
+    },
+  });
+
+  const deleteAddContactMutation = useMutation({
+    mutationFn: async (id: number | string) => apiRequest("DELETE", `/api/outreach-contacts/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/outreach-contacts/organization", createdOrg?.id] });
+      toast({ title: "Contact removed" });
+    },
+  });
+
+  const addVisitMutation = useMutation({
+    mutationFn: async (data: typeof addVisit) => {
+      if (!createdOrg?.id) return;
+      return apiRequest("POST", "/api/organization-visits", {
+        organizationId: createdOrg.id,
+        ...data,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/organization-visits/organization", createdOrg?.id] });
+      setAddVisit({ visitDate: format(new Date(), "yyyy-MM-dd"), collectedAmount: 0, visitedBy: "", notes: "" });
+      toast({ title: "Visit recorded" });
+    },
+  });
+
+  const deleteAddVisitMutation = useMutation({
+    mutationFn: async (id: number | string) => apiRequest("DELETE", `/api/organization-visits/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/organization-visits/organization", createdOrg?.id] });
+      toast({ title: "Visit removed" });
     },
   });
 
@@ -644,9 +720,16 @@ export default function OrganizationContactsPage() {
       region: "West",
       organizationType: "masjid",
       notes: "",
-      contactName: "",
-      contactRole: "primary",
     });
+    setAddContact({ contactName: "", identityType: "primary", title: "", phone: "", email: "" });
+    setAddVisit({ visitDate: format(new Date(), "yyyy-MM-dd"), collectedAmount: 0, visitedBy: "", notes: "" });
+    setCreatedOrg(null);
+    setAddDialogTab("details");
+  };
+
+  const handleCloseAddDialog = () => {
+    setIsAddDialogOpen(false);
+    resetForm();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -689,54 +772,73 @@ export default function OrganizationContactsPage() {
             Manage outreach to mosques, non-profits, and businesses in West Region
           </p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <Dialog open={isAddDialogOpen} onOpenChange={(open) => !open && handleCloseAddDialog()}>
           <DialogTrigger asChild>
             <Button data-testid="button-add-organization">
               <Plus className="h-4 w-4 mr-2" />
               Add New Organization
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Add New Organization</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5" />
+                {createdOrg ? createdOrg.name : "Add New Organization"}
+              </DialogTitle>
               <DialogDescription>
-                Enter the organization details and primary contact information.
+                {createdOrg ? "Manage organization details, contacts, and visits" : "Enter the organization details to get started"}
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Organization Name *</Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Enter organization name"
-                  required
-                  data-testid="input-name"
-                />
-              </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="organizationType">Organization Type</Label>
-                <Select
-                  value={formData.organizationType}
-                  onValueChange={(value) => setFormData({ ...formData, organizationType: value })}
-                >
-                  <SelectTrigger data-testid="select-org-type">
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="masjid">Masjid</SelectItem>
-                    <SelectItem value="nonprofit">Non-Profit Center</SelectItem>
-                    <SelectItem value="business">Business</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <Tabs value={addDialogTab} onValueChange={setAddDialogTab} className="mt-4">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="details" data-testid="add-tab-details">
+                  <Building2 className="h-4 w-4 mr-2" />
+                  Details
+                </TabsTrigger>
+                <TabsTrigger value="contacts" disabled={!createdOrg} data-testid="add-tab-contacts">
+                  <User className="h-4 w-4 mr-2" />
+                  Contacts ({addDialogContacts.length})
+                </TabsTrigger>
+                <TabsTrigger value="visits" disabled={!createdOrg} data-testid="add-tab-visits">
+                  <History className="h-4 w-4 mr-2" />
+                  Visits ({addDialogVisits.length})
+                </TabsTrigger>
+              </TabsList>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <TabsContent value="details" className="space-y-4 mt-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Organization Name *</Label>
+                    <Input
+                      id="name"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      placeholder="Enter organization name"
+                      data-testid="input-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="organizationType">Organization Type</Label>
+                    <Select
+                      value={formData.organizationType}
+                      onValueChange={(value) => setFormData({ ...formData, organizationType: value })}
+                    >
+                      <SelectTrigger data-testid="select-org-type">
+                        <SelectValue placeholder="Select type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="masjid">Masjid</SelectItem>
+                        <SelectItem value="nonprofit">Non-Profit Center</SelectItem>
+                        <SelectItem value="business">Business</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
                 <div className="space-y-2">
-                  <Label htmlFor="street1">Street Address 1</Label>
+                  <Label htmlFor="street1">Street Address</Label>
                   <Input
                     id="street1"
                     value={formData.street1}
@@ -745,6 +847,7 @@ export default function OrganizationContactsPage() {
                     data-testid="input-street1"
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="street2">Street Address 2</Label>
                   <Input
@@ -755,149 +858,333 @@ export default function OrganizationContactsPage() {
                     data-testid="input-street2"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="city">City</Label>
-                  <Input
-                    id="city"
-                    value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                    placeholder="City"
-                    data-testid="input-city"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="state">State</Label>
-                  <Input
-                    id="state"
-                    value={formData.state}
-                    onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                    placeholder="State"
-                    data-testid="input-state"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="postalCode">Postal Code</Label>
-                  <Input
-                    id="postalCode"
-                    value={formData.postalCode}
-                    onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
-                    placeholder="Postal Code"
-                    data-testid="input-postal"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="country">Country</Label>
-                  <Input
-                    id="country"
-                    value={formData.country}
-                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                    placeholder="Country"
-                    data-testid="input-country"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="Phone number"
-                    data-testid="input-phone"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="Email address"
-                    data-testid="input-email"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="donationAmount">Donation Amount</Label>
-                <Input
-                  id="donationAmount"
-                  type="number"
-                  value={formData.donationAmount}
-                  onChange={(e) => setFormData({ ...formData, donationAmount: parseFloat(e.target.value) || 0 })}
-                  placeholder="0"
-                  data-testid="input-donation"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="notes">Notes</Label>
-                <Textarea
-                  id="notes"
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  placeholder="Any additional notes..."
-                  data-testid="input-notes"
-                />
-              </div>
-
-              <div className="border-t pt-4 mt-4">
-                <h4 className="font-medium mb-3">Primary Contact (Optional)</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="contactName">Contact Name</Label>
+                    <Label htmlFor="city">City</Label>
                     <Input
-                      id="contactName"
-                      value={formData.contactName}
-                      onChange={(e) => setFormData({ ...formData, contactName: e.target.value })}
-                      placeholder="Enter contact name"
-                      data-testid="input-contact-name"
+                      id="city"
+                      value={formData.city}
+                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                      data-testid="input-city"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="contactRole">Role</Label>
-                    <Select
-                      value={formData.contactRole}
-                      onValueChange={(value) => setFormData({ ...formData, contactRole: value })}
-                    >
-                      <SelectTrigger data-testid="select-contact-role">
-                        <SelectValue placeholder="Select role" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="primary">Primary Contact</SelectItem>
-                        <SelectItem value="secondary">Secondary Contact</SelectItem>
-                        <SelectItem value="imam">Imam</SelectItem>
-                        <SelectItem value="president">President</SelectItem>
-                        <SelectItem value="treasurer">Treasurer</SelectItem>
-                        <SelectItem value="owner">Owner</SelectItem>
-                        <SelectItem value="manager">Manager</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label htmlFor="state">State</Label>
+                    <Input
+                      id="state"
+                      value={formData.state}
+                      onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                      data-testid="input-state"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="postalCode">Postal Code</Label>
+                    <Input
+                      id="postalCode"
+                      value={formData.postalCode}
+                      onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
+                      data-testid="input-postal"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="country">Country</Label>
+                    <Input
+                      id="country"
+                      value={formData.country}
+                      onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                      data-testid="input-country"
+                    />
                   </div>
                 </div>
-              </div>
 
-              <div className="flex justify-end gap-3 pt-4">
-                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)} data-testid="button-cancel">
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit">
-                  {createMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone</Label>
+                    <Input
+                      id="phone"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      data-testid="input-phone"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      data-testid="input-email"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="donationAmount">Total Donation Amount</Label>
+                  <Input
+                    id="donationAmount"
+                    type="number"
+                    value={formData.donationAmount}
+                    onChange={(e) => setFormData({ ...formData, donationAmount: parseFloat(e.target.value) || 0 })}
+                    data-testid="input-donation"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="notes">Notes</Label>
+                  <Textarea
+                    id="notes"
+                    value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    data-testid="input-notes"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-4">
+                  <Button type="button" variant="outline" onClick={handleCloseAddDialog} data-testid="button-cancel">
+                    {createdOrg ? "Done" : "Cancel"}
+                  </Button>
+                  {!createdOrg ? (
+                    <Button onClick={handleSubmit} disabled={createMutation.isPending} data-testid="button-create">
+                      {createMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                      Create Organization
+                    </Button>
                   ) : (
-                    <Plus className="h-4 w-4 mr-2" />
+                    <Button onClick={() => updateCreatedOrgMutation.mutate(formData)} disabled={updateCreatedOrgMutation.isPending} data-testid="button-save">
+                      {updateCreatedOrgMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                      Save Changes
+                    </Button>
                   )}
-                  {createMutation.isPending ? "Adding..." : "Add Organization"}
-                </Button>
-              </div>
-            </form>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="contacts" className="space-y-4 mt-4">
+                {!createdOrg ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Create the organization first to add contacts
+                  </div>
+                ) : addContactsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <>
+                    {addDialogContacts.length > 0 && (
+                      <div className="space-y-2">
+                        {addDialogContacts.map((contact) => (
+                          <div key={contact.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                            <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-2">
+                              <div>
+                                <span className="font-medium">{contact.contactName}</span>
+                                {contact.title && <span className="text-sm text-muted-foreground ml-2">({contact.title})</span>}
+                              </div>
+                              <Badge variant="outline" className="w-fit capitalize">
+                                {IDENTITY_TYPES.find(t => t.value === contact.identityType)?.label || contact.identityType}
+                              </Badge>
+                              <div className="text-sm">
+                                {contact.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {contact.phone}</span>}
+                              </div>
+                              <div className="text-sm">
+                                {contact.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" /> {contact.email}</span>}
+                              </div>
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => deleteAddContactMutation.mutate(contact.id)}
+                              disabled={deleteAddContactMutation.isPending}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base">Add New Contact</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <Input
+                            placeholder="Contact Name *"
+                            value={addContact.contactName}
+                            onChange={(e) => setAddContact({ ...addContact, contactName: e.target.value })}
+                            data-testid="input-add-contact-name"
+                          />
+                          <Select
+                            value={addContact.identityType}
+                            onValueChange={(value) => setAddContact({ ...addContact, identityType: value })}
+                          >
+                            <SelectTrigger data-testid="select-add-contact-type">
+                              <SelectValue placeholder="Identity Type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {IDENTITY_TYPES.map((type) => (
+                                <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          <Input
+                            placeholder="Title"
+                            value={addContact.title}
+                            onChange={(e) => setAddContact({ ...addContact, title: e.target.value })}
+                            data-testid="input-add-contact-title"
+                          />
+                          <Input
+                            placeholder="Phone"
+                            value={addContact.phone}
+                            onChange={(e) => setAddContact({ ...addContact, phone: e.target.value })}
+                            data-testid="input-add-contact-phone"
+                          />
+                          <Input
+                            placeholder="Email"
+                            value={addContact.email}
+                            onChange={(e) => setAddContact({ ...addContact, email: e.target.value })}
+                            data-testid="input-add-contact-email"
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <Button 
+                            onClick={() => {
+                              if (!addContact.contactName.trim()) {
+                                toast({ title: "Contact name is required", variant: "destructive" });
+                                return;
+                              }
+                              addContactMutation.mutate(addContact);
+                            }} 
+                            disabled={addContactMutation.isPending} 
+                            data-testid="button-add-contact"
+                          >
+                            {addContactMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                            Add Contact
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </>
+                )}
+              </TabsContent>
+
+              <TabsContent value="visits" className="space-y-4 mt-4">
+                {!createdOrg ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Create the organization first to record visits
+                  </div>
+                ) : addVisitsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="text-sm text-muted-foreground">
+                        Total Collected from Visits: <span className="font-semibold text-green-600">{formatCurrency(addDialogVisits.reduce((sum, v) => sum + (v.collectedAmount || 0), 0))}</span>
+                      </div>
+                    </div>
+
+                    {addDialogVisits.length > 0 && (
+                      <div className="space-y-2">
+                        {addDialogVisits.map((visit) => (
+                          <div key={visit.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                            <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-2 items-center">
+                              <div className="flex items-center gap-2">
+                                <Calendar className="h-4 w-4 text-muted-foreground" />
+                                <span className="font-medium">{format(new Date(visit.visitDate), "MMM d, yyyy")}</span>
+                              </div>
+                              <div className="flex items-center gap-1 text-green-600">
+                                <DollarSign className="h-4 w-4" />
+                                <span className="font-medium">{formatCurrency(visit.collectedAmount)}</span>
+                              </div>
+                              <div className="text-sm text-muted-foreground">
+                                {visit.visitedBy && <span>By: {visit.visitedBy}</span>}
+                              </div>
+                              <div className="text-sm text-muted-foreground truncate">
+                                {visit.notes}
+                              </div>
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => deleteAddVisitMutation.mutate(visit.id)}
+                              disabled={deleteAddVisitMutation.isPending}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base">Record New Visit</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="space-y-2">
+                            <Label>Visit Date *</Label>
+                            <Input
+                              type="date"
+                              value={addVisit.visitDate}
+                              onChange={(e) => setAddVisit({ ...addVisit, visitDate: e.target.value })}
+                              data-testid="input-add-visit-date"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Amount Collected</Label>
+                            <Input
+                              type="number"
+                              value={addVisit.collectedAmount}
+                              onChange={(e) => setAddVisit({ ...addVisit, collectedAmount: parseFloat(e.target.value) || 0 })}
+                              data-testid="input-add-visit-amount"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Visited By</Label>
+                          <Input
+                            value={addVisit.visitedBy}
+                            onChange={(e) => setAddVisit({ ...addVisit, visitedBy: e.target.value })}
+                            placeholder="Name of visitor"
+                            data-testid="input-add-visit-by"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Notes</Label>
+                          <Textarea
+                            placeholder="Visit notes..."
+                            value={addVisit.notes}
+                            onChange={(e) => setAddVisit({ ...addVisit, notes: e.target.value })}
+                            data-testid="input-add-visit-notes"
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <Button 
+                            onClick={() => {
+                              if (!addVisit.visitDate) {
+                                toast({ title: "Visit date is required", variant: "destructive" });
+                                return;
+                              }
+                              addVisitMutation.mutate(addVisit);
+                            }} 
+                            disabled={addVisitMutation.isPending} 
+                            data-testid="button-add-visit"
+                          >
+                            {addVisitMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                            Record Visit
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </>
+                )}
+              </TabsContent>
+            </Tabs>
           </DialogContent>
         </Dialog>
       </div>
