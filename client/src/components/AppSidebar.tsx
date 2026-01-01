@@ -83,7 +83,7 @@ const managerMenuItems: { group: string; items: MenuItem[] }[] = [
     group: "Documents",
     items: [
       { title: "Forms", url: "/documents", icon: FileText },
-      { title: "Form History", url: "/form-history", icon: History },
+      { title: "Form Status", url: "/form-status", icon: History },
     ],
   },
 ];
@@ -121,7 +121,7 @@ const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
     group: "Documents",
     items: [
       { title: "Forms", url: "/documents", icon: FileText },
-      { title: "My Form History", url: "/form-history", icon: History },
+      { title: "Form Status", url: "/form-status", icon: History },
     ],
   },
 ];

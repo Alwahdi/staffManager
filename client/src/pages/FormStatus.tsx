@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowLeft, FileText, Clock, CheckCircle, XCircle } from "lucide-react";
+import { FileText, Clock, CheckCircle, XCircle } from "lucide-react";
 import { Link } from "wouter";
 import type { FormSubmission } from "@shared/schema";
 import { format } from "date-fns";
@@ -31,7 +31,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   rejected: { label: "Rejected", variant: "destructive", icon: XCircle },
 };
 
-export default function FormHistory() {
+export default function FormStatus() {
   const { data: submissions, isLoading, error } = useQuery<FormSubmission[]>({
     queryKey: ["/api/form-submissions"],
   });
@@ -39,16 +39,9 @@ export default function FormHistory() {
   if (isLoading) {
     return (
       <div className="space-y-6 p-4 md:p-6">
-        <div className="flex items-center gap-4">
-          <Link href="/form-tracking">
-            <Button variant="ghost" size="icon" data-testid="button-back">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold">Form History</h1>
-            <p className="text-muted-foreground">View all your past form submissions</p>
-          </div>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold">Form Status</h1>
+          <p className="text-muted-foreground">Track all form submissions and their approval status</p>
         </div>
         <Card>
           <CardContent className="pt-6">
@@ -77,16 +70,9 @@ export default function FormHistory() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <div className="flex items-center gap-4">
-        <Link href="/form-tracking">
-          <Button variant="ghost" size="icon" data-testid="button-back">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Form History</h1>
-          <p className="text-muted-foreground">View all your past form submissions</p>
-        </div>
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Form Status</h1>
+        <p className="text-muted-foreground">Track all form submissions and their approval status</p>
       </div>
 
       {(!submissions || submissions.length === 0) ? (
