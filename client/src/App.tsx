@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import EmployeeDashboard from "@/pages/EmployeeDashboard";
+import MyFundraisingEvents from "@/pages/MyFundraisingEvents";
 import TimeEntries from "@/pages/TimeEntries";
 import Expenses from "@/pages/Expenses";
 import PTORequests from "@/pages/PTORequests";
@@ -57,6 +58,7 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/pto-requests">
         <PTORequests isManager={false} />
       </Route>
+      <Route path="/my-fundraising" component={MyFundraisingEvents} />
       <Route path="/documents" component={Documents} />
       <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
       <Route path="/documents/travel-expenses" component={TravelExpensesForm} />

@@ -6,10 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { 
   Clock, DollarSign, Calendar, Activity, FileText, Loader2,
-  CheckCircle, XCircle, AlertCircle, Plus, ArrowRight
+  CheckCircle, XCircle, AlertCircle, Plus, ArrowRight, Heart
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
-import type { TimeEntry, Expense, PTORequest, Employee } from "@shared/schema";
+import type { TimeEntry, Expense, PTORequest, Employee, FundraisingEvent } from "@shared/schema";
 
 interface EmployeeDashboardProps {
   employeeId?: string;
@@ -32,7 +32,11 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
     queryKey: ["/api/pto-requests"],
   });
 
-  const isLoading = loadingEmployees || loadingTime || loadingExpenses || loadingPTO;
+  const { data: fundraisingEvents = [], isLoading: loadingFundraising } = useQuery<FundraisingEvent[]>({
+    queryKey: ["/api/fundraising-events"],
+  });
+
+  const isLoading = loadingEmployees || loadingTime || loadingExpenses || loadingPTO || loadingFundraising;
 
   const currentEmployee = employees.find(e => e.id === employeeId) || employees[0];
   
@@ -47,8 +51,14 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
   const pendingPTO = myPTORequests.filter(p => p.status === "pending").length;
   const approvedPTO = myPTORequests.filter(p => p.status === "approved").length;
 
-  const totalPendingItems = pendingTimeEntries + pendingExpenses + pendingPTO;
-  const totalApprovedItems = approvedTimeEntries + approvedExpenses + approvedPTO;
+  const pendingFundraising = fundraisingEvents.filter(f => f.status === "pending").length;
+  const approvedFundraising = fundraisingEvents.filter(f => f.status === "approved").length;
+  const totalFundraisingCollected = fundraisingEvents
+    .filter(f => f.status === "approved")
+    .reduce((sum, f) => sum + (f.collected || 0), 0);
+
+  const totalPendingItems = pendingTimeEntries + pendingExpenses + pendingPTO + pendingFundraising;
+  const totalApprovedItems = approvedTimeEntries + approvedExpenses + approvedPTO + approvedFundraising;
   
   const totalExpenseAmount = myExpenses
     .filter(e => e.status === "approved")
@@ -79,7 +89,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
   const getActivityFeed = () => {
     const activities: Array<{
       id: string;
-      type: "time" | "expense" | "pto";
+      type: "time" | "expense" | "pto" | "fundraising";
       title: string;
       description: string;
       status: string;
@@ -119,6 +129,17 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
       });
     });
 
+    fundraisingEvents.forEach(event => {
+      activities.push({
+        id: `fundraising-${event.id}`,
+        type: "fundraising",
+        title: "Fundraising Event",
+        description: `${event.venue} - $${(event.collected || 0).toLocaleString()} collected`,
+        status: event.status,
+        timestamp: new Date(event.createdAt || event.date),
+      });
+    });
+
     return activities.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, 15);
   };
 
@@ -129,6 +150,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
       case "time": return <Clock className="h-4 w-4" />;
       case "expense": return <DollarSign className="h-4 w-4" />;
       case "pto": return <Calendar className="h-4 w-4" />;
+      case "fundraising": return <Heart className="h-4 w-4" />;
       default: return <Activity className="h-4 w-4" />;
     }
   };
@@ -210,7 +232,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link href="/time-entries">
           <Card className="hover-elevate cursor-pointer" data-testid="card-quick-time">
             <CardContent className="pt-4 pb-4">
@@ -265,6 +287,27 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
                     <p className="font-medium">PTO Requests</p>
                     <p className="text-sm text-muted-foreground">
                       {myPTORequests.length} requests ({pendingPTO} pending)
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-5 w-5 text-muted-foreground" />
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link href="/my-fundraising">
+          <Card className="hover-elevate cursor-pointer" data-testid="card-quick-fundraising">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-rose-500/10 rounded-md">
+                    <Heart className="h-5 w-5 text-rose-500" />
+                  </div>
+                  <div>
+                    <p className="font-medium">Fundraising Events</p>
+                    <p className="text-sm text-muted-foreground">
+                      {fundraisingEvents.length} events ({pendingFundraising} pending)
                     </p>
                   </div>
                 </div>
@@ -343,6 +386,12 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
                   Request Time Off
                 </Button>
               </Link>
+              <Link href="/my-fundraising">
+                <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-new-fundraising">
+                  <Heart className="h-4 w-4" />
+                  Log Fundraising Event
+                </Button>
+              </Link>
               <Link href="/documents">
                 <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-documents">
                   <FileText className="h-4 w-4" />
@@ -354,7 +403,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card data-testid="card-time-summary">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -425,6 +474,31 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Remaining</span>
                 <span className="font-medium text-green-600">{ptoBalance - ptoUsed} days</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-fundraising-summary">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Heart className="h-4 w-4" />
+              Fundraising Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Total Events</span>
+                <span className="font-medium">{fundraisingEvents.length}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Approved</span>
+                <span className="font-medium text-green-600">{approvedFundraising}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Total Collected</span>
+                <span className="font-medium text-green-600">${totalFundraisingCollected.toLocaleString()}</span>
               </div>
             </div>
           </CardContent>

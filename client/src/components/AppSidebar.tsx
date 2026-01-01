@@ -99,6 +99,7 @@ const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
       { title: "My Activities", url: "/time-entries", icon: Clock },
       { title: "My Expenses", url: "/expenses", icon: DollarSign },
       { title: "My PTO Requests", url: "/pto-requests", icon: Calendar },
+      { title: "My Fundraising Events", url: "/my-fundraising", icon: Heart },
     ],
   },
   {
