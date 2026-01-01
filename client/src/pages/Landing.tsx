@@ -13,7 +13,6 @@ import {
   ArrowRight,
   Building2
 } from "lucide-react";
-import logoImage from "@assets/Screenshot_2025-12-31_at_10.14.56_AM_1767197700359.png";
 import type { Organization } from "@shared/schema";
 
 const features = [
@@ -67,8 +66,7 @@ export default function Landing() {
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <img src={logoImage} alt="StaffCheckin Logo" className="h-10 object-contain" />
-            <span className="font-semibold text-lg hidden sm:inline">StaffCheckin.org</span>
+            <span className="font-semibold text-lg">StaffCheckin.org</span>
           </div>
           <Link href="/login" data-testid="link-header-signin">
             <Button data-testid="button-header-signin">Sign In</Button>
@@ -247,8 +245,7 @@ export default function Landing() {
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <img src={logoImage} alt="StaffCheckin Logo" className="h-8 object-contain" />
-              <span className="text-sm text-muted-foreground">StaffCheckin.org</span>
+              <span className="text-sm font-medium text-foreground">StaffCheckin.org</span>
             </div>
             <div className="flex items-center gap-6 text-sm text-muted-foreground">
               <Link href="/login" className="hover:text-foreground transition-colors" data-testid="link-footer-login">

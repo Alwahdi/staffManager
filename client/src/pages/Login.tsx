@@ -13,7 +13,6 @@ import {
 import { Building2, Mail, Lock, UserPlus, Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import logoImage from "@assets/Screenshot_2025-12-31_at_10.14.56_AM_1767197700359.png";
 
 interface LoginProps {
   onLogin: (role: "employee" | "manager", region?: string) => void;
@@ -151,9 +150,6 @@ export default function Login({ onLogin }: LoginProps) {
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
       <div className="container mx-auto px-4 py-8 min-h-screen flex flex-col">
         <header className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <img src={logoImage} alt="StaffCheckin Logo" className="h-16 md:h-20 object-contain" />
-          </div>
           <h1 className="text-2xl md:text-3xl font-bold text-foreground" data-testid="text-site-title">
             StaffCheckin.org
           </h1>

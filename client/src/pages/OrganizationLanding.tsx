@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Mail, Lock, Loader2, Building2, ArrowLeft } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import logoImage from "@assets/Screenshot_2025-12-31_at_10.14.56_AM_1767197700359.png";
 import type { Organization } from "@shared/schema";
 
 interface OrganizationLandingProps {
@@ -85,8 +84,7 @@ export default function OrganizationLanding({ onLogin }: OrganizationLandingProp
         <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
           <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <img src={logoImage} alt="StaffCheckin Logo" className="h-10 object-contain" />
-              <span className="font-semibold text-lg hidden sm:inline">StaffCheckin.org</span>
+              <span className="font-semibold text-lg">StaffCheckin.org</span>
             </div>
             <Link href="/" data-testid="link-back-home">
               <Button variant="outline">
@@ -114,8 +112,7 @@ export default function OrganizationLanding({ onLogin }: OrganizationLandingProp
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <img src={logoImage} alt="StaffCheckin Logo" className="h-10 object-contain" />
-            <span className="font-semibold text-lg hidden sm:inline">StaffCheckin.org</span>
+            <span className="font-semibold text-lg">StaffCheckin.org</span>
           </div>
           <Link href="/" data-testid="link-back-home">
             <Button variant="ghost" size="sm">
