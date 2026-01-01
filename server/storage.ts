@@ -482,16 +482,7 @@ export class DatabaseStorage implements IStorage {
     await this.createCashCountVersion({
       cashCountId: id,
       version: existing.version,
-      ones: existing.ones,
-      fives: existing.fives,
-      tens: existing.tens,
-      twenties: existing.twenties,
-      fifties: existing.fifties,
-      hundreds: existing.hundreds,
-      coins: existing.coins,
-      checks: existing.checks,
-      total: existing.total,
-      notes: existing.notes,
+      formData: existing.formData as Record<string, unknown>,
       editReason: existing.editReason,
     });
 

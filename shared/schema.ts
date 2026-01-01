@@ -126,17 +126,7 @@ export const cashCounts = pgTable("cash_counts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   employeeId: varchar("employee_id").notNull(),
   date: date("date").notNull(),
-  location: text("location").notNull(),
-  ones: integer("ones").default(0),
-  fives: integer("fives").default(0),
-  tens: integer("tens").default(0),
-  twenties: integer("twenties").default(0),
-  fifties: integer("fifties").default(0),
-  hundreds: integer("hundreds").default(0),
-  coins: real("coins").default(0),
-  checks: real("checks").default(0),
-  total: real("total").default(0),
-  notes: text("notes"),
+  formData: jsonb("form_data").notNull(),
   version: integer("version").notNull().default(1),
   editReason: text("edit_reason"),
   status: text("status").notNull().default("pending"),
@@ -149,18 +139,9 @@ export const cashCountVersions = pgTable("cash_count_versions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   cashCountId: varchar("cash_count_id").notNull(),
   version: integer("version").notNull(),
-  ones: integer("ones").default(0),
-  fives: integer("fives").default(0),
-  tens: integer("tens").default(0),
-  twenties: integer("twenties").default(0),
-  fifties: integer("fifties").default(0),
-  hundreds: integer("hundreds").default(0),
-  coins: real("coins").default(0),
-  checks: real("checks").default(0),
-  total: real("total").default(0),
-  notes: text("notes"),
+  formData: jsonb("form_data").notNull(),
   editReason: text("edit_reason"),
-  editedAt: timestamp("edited_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const masjidOutreach = pgTable("masjid_outreach", {
@@ -314,7 +295,7 @@ export const insertCashCountSchema = createInsertSchema(cashCounts).omit({
 
 export const insertCashCountVersionSchema = createInsertSchema(cashCountVersions).omit({
   id: true,
-  editedAt: true,
+  createdAt: true,
 });
 
 export const formTypeEnum = z.enum([
