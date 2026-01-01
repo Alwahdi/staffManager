@@ -12,6 +12,8 @@ import {
   History,
   ClipboardList,
   Wallet,
+  Clock,
+  Calendar,
 } from "lucide-react";
 import logoImage from "@assets/cropped-purehands-logo-white_1767198540607.png";
 import {
@@ -33,10 +35,11 @@ interface MenuItem {
   url: string;
   icon: typeof Home;
   managerOnly?: boolean;
+  employeeOnly?: boolean;
   comingSoon?: boolean;
 }
 
-const menuItems: { group: string; items: MenuItem[] }[] = [
+const managerMenuItems: { group: string; items: MenuItem[] }[] = [
   {
     group: "Dashboard",
     items: [
@@ -61,8 +64,8 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
   {
     group: "Management",
     items: [
-      { title: "Approvals", url: "/approvals", icon: CheckSquare, managerOnly: true },
-      { title: "Employees", url: "/employees", icon: Users, managerOnly: true },
+      { title: "Approvals", url: "/approvals", icon: CheckSquare },
+      { title: "Employees", url: "/employees", icon: Users },
     ],
   },
   {
@@ -83,6 +86,30 @@ const menuItems: { group: string; items: MenuItem[] }[] = [
   },
 ];
 
+const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
+  {
+    group: "Dashboard",
+    items: [
+      { title: "Home", url: "/", icon: Home },
+    ],
+  },
+  {
+    group: "My Submissions",
+    items: [
+      { title: "My Activities", url: "/time-entries", icon: Clock },
+      { title: "My Expenses", url: "/expenses", icon: DollarSign },
+      { title: "My PTO Requests", url: "/pto-requests", icon: Calendar },
+    ],
+  },
+  {
+    group: "Documents",
+    items: [
+      { title: "Forms", url: "/documents", icon: FileText },
+      { title: "My Form History", url: "/form-history", icon: History },
+    ],
+  },
+];
+
 interface AppSidebarProps {
   userRole: "employee" | "manager";
 }
@@ -90,10 +117,7 @@ interface AppSidebarProps {
 export function AppSidebar({ userRole }: AppSidebarProps) {
   const [location] = useLocation();
 
-  const filteredMenuItems = menuItems.map(section => ({
-    ...section,
-    items: section.items.filter(item => !item.managerOnly || userRole === "manager")
-  })).filter(section => section.items.length > 0);
+  const menuItems = userRole === "manager" ? managerMenuItems : employeeMenuItems;
 
   return (
     <Sidebar>
@@ -109,7 +133,7 @@ export function AppSidebar({ userRole }: AppSidebarProps) {
         </Badge>
       </SidebarHeader>
       <SidebarContent>
-        {filteredMenuItems.map((section) => (
+        {menuItems.map((section) => (
           <SidebarGroup key={section.group}>
             <SidebarGroupLabel>{section.group}</SidebarGroupLabel>
             <SidebarGroupContent>

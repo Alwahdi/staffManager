@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
+import EmployeeDashboard from "@/pages/EmployeeDashboard";
 import TimeEntries from "@/pages/TimeEntries";
 import Expenses from "@/pages/Expenses";
 import PTORequests from "@/pages/PTORequests";
@@ -45,15 +46,8 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
   return (
     <Switch>
       <Route path="/">
-        <Dashboard isManager={false} />
+        <EmployeeDashboard />
       </Route>
-      <Route path="/fundraising-tracker">
-        <FundraisingTracker isManager={false} />
-      </Route>
-      <Route path="/form-tracker">
-        <FormTracker isManager={false} />
-      </Route>
-      <Route path="/budget-tracker" component={BudgetTracker} />
       <Route path="/time-entries">
         <TimeEntries isManager={false} />
       </Route>
@@ -62,12 +56,6 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       </Route>
       <Route path="/pto-requests">
         <PTORequests isManager={false} />
-      </Route>
-      <Route path="/annual-plan">
-        <AnnualPlan isManager={false} userRegion={userRegion} />
-      </Route>
-      <Route path="/fundraising">
-        <Fundraising isManager={false} />
       </Route>
       <Route path="/documents" component={Documents} />
       <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
@@ -78,7 +66,6 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
       <Route path="/documents/cash-count" component={CashCountForm} />
       <Route path="/form-tracking" component={FormTracking} />
       <Route path="/form-history" component={FormHistory} />
-      <Route path="/masjid-outreach" component={MasjidOutreach} />
       <Route component={NotFound} />
     </Switch>
   );
