@@ -113,7 +113,6 @@ const employeeMenuItems: { group: string; items: MenuItem[] }[] = [
     group: "Outreach",
     items: [
       { title: "Organization Contacts", url: "/organization-contacts", icon: Landmark },
-      { title: "Business Contacts", url: "/businesses", icon: Building2 },
     ],
   },
   {

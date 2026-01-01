@@ -658,11 +658,9 @@ export default function OrganizationContactsPage() {
 
   const filteredEntries = entries.filter(
     (entry) =>
-      entry.organizationType !== "business" && (
-        entry.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        entry.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        entry.state?.toLowerCase().includes(searchTerm.toLowerCase())
-      )
+      entry.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.state?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -673,7 +671,7 @@ export default function OrganizationContactsPage() {
             Organization Contacts
           </h1>
           <p className="text-muted-foreground">
-            Manage outreach to mosques and non-profit centers in West Region
+            Manage outreach to mosques, non-profits, and businesses in West Region
           </p>
         </div>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
