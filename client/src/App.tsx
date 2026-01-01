@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, useLocation, useRoute } from "wouter";
 import { queryClient, apiRequest } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Redirect } from "wouter";
+import { OrgSlugProvider } from "@/contexts/OrgSlugContext";
 
 type UserRole = "employee" | "manager" | null;
 
@@ -50,37 +51,34 @@ interface UserInfo {
   orgSlug?: string;
 }
 
-function EmployeeRouter({ userRegion }: { userRegion?: string }) {
+function EmployeeRouter() {
   return (
     <Switch>
-      <Route path="/">
-        <EmployeeDashboard />
-      </Route>
-      <Route path="/time-entries">
-        <TimeEntries isManager={false} />
-      </Route>
-      <Route path="/expenses">
-        <Expenses isManager={false} />
-      </Route>
-      <Route path="/pto-requests">
-        <PTORequests isManager={false} />
-      </Route>
-      <Route path="/my-fundraising" component={MyFundraisingEvents} />
-      <Route path="/my-annual-plan" component={MyAnnualPlan} />
-      <Route path="/organization-contacts" component={OrganizationContacts} />
-      <Route path="/cash-count" component={CashCount} />
-      <Route path="/documents" component={Documents} />
-      <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
-      <Route path="/documents/travel-expenses" component={TravelExpensesForm} />
-      <Route path="/documents/travel-authorization" component={TravelAuthorizationForm} />
-      <Route path="/documents/public-assistance" component={PublicAssistanceForm} />
-      <Route path="/documents/volunteer-application" component={VolunteerApplicationForm} />
-      <Route path="/documents/cash-count" component={CashCountForm} />
-      <Route path="/form-tracking" component={FormTracking} />
-      <Route path="/form-status" component={FormStatus} />
       <Route path="/:orgSlug">
         <EmployeeDashboard />
       </Route>
+      <Route path="/:orgSlug/time-entries">
+        <TimeEntries isManager={false} />
+      </Route>
+      <Route path="/:orgSlug/expenses">
+        <Expenses isManager={false} />
+      </Route>
+      <Route path="/:orgSlug/pto-requests">
+        <PTORequests isManager={false} />
+      </Route>
+      <Route path="/:orgSlug/my-fundraising" component={MyFundraisingEvents} />
+      <Route path="/:orgSlug/my-annual-plan" component={MyAnnualPlan} />
+      <Route path="/:orgSlug/organization-contacts" component={OrganizationContacts} />
+      <Route path="/:orgSlug/cash-count" component={CashCount} />
+      <Route path="/:orgSlug/documents" component={Documents} />
+      <Route path="/:orgSlug/documents/vacation-leave" component={VacationLeaveForm} />
+      <Route path="/:orgSlug/documents/travel-expenses" component={TravelExpensesForm} />
+      <Route path="/:orgSlug/documents/travel-authorization" component={TravelAuthorizationForm} />
+      <Route path="/:orgSlug/documents/public-assistance" component={PublicAssistanceForm} />
+      <Route path="/:orgSlug/documents/volunteer-application" component={VolunteerApplicationForm} />
+      <Route path="/:orgSlug/documents/cash-count" component={CashCountForm} />
+      <Route path="/:orgSlug/form-tracking" component={FormTracking} />
+      <Route path="/:orgSlug/form-status" component={FormStatus} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -89,47 +87,44 @@ function EmployeeRouter({ userRegion }: { userRegion?: string }) {
 function ManagerRouter() {
   return (
     <Switch>
-      <Route path="/">
-        <Dashboard isManager={true} />
-      </Route>
-      <Route path="/fundraising-tracker">
-        <FundraisingTracker isManager={true} />
-      </Route>
-      <Route path="/form-tracker">
-        <FormTracker isManager={true} />
-      </Route>
-      <Route path="/budget-tracker" component={BudgetTracker} />
-      <Route path="/time-entries">
-        <TimeEntries isManager={true} />
-      </Route>
-      <Route path="/expenses">
-        <Expenses isManager={true} />
-      </Route>
-      <Route path="/pto-requests">
-        <PTORequests isManager={true} />
-      </Route>
-      <Route path="/annual-plan">
-        <AnnualPlan isManager={true} />
-      </Route>
-      <Route path="/approvals" component={Approvals} />
-      <Route path="/employees" component={Employees} />
-      <Route path="/fundraising">
-        <Fundraising isManager={true} />
-      </Route>
-      <Route path="/documents" component={Documents} />
-      <Route path="/documents/vacation-leave" component={VacationLeaveForm} />
-      <Route path="/documents/travel-expenses" component={TravelExpensesForm} />
-      <Route path="/documents/travel-authorization" component={TravelAuthorizationForm} />
-      <Route path="/documents/public-assistance" component={PublicAssistanceForm} />
-      <Route path="/documents/volunteer-application" component={VolunteerApplicationForm} />
-      <Route path="/documents/cash-count" component={CashCountForm} />
-      <Route path="/form-tracking" component={FormTracking} />
-      <Route path="/form-status" component={FormStatus} />
-      <Route path="/masjid-outreach" component={MasjidOutreach} />
-      <Route path="/organization-contacts" component={OrganizationContacts} />
       <Route path="/:orgSlug">
         <Dashboard isManager={true} />
       </Route>
+      <Route path="/:orgSlug/fundraising-tracker">
+        <FundraisingTracker isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/form-tracker">
+        <FormTracker isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/budget-tracker" component={BudgetTracker} />
+      <Route path="/:orgSlug/time-entries">
+        <TimeEntries isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/expenses">
+        <Expenses isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/pto-requests">
+        <PTORequests isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/annual-plan">
+        <AnnualPlan isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/approvals" component={Approvals} />
+      <Route path="/:orgSlug/employees" component={Employees} />
+      <Route path="/:orgSlug/fundraising">
+        <Fundraising isManager={true} />
+      </Route>
+      <Route path="/:orgSlug/documents" component={Documents} />
+      <Route path="/:orgSlug/documents/vacation-leave" component={VacationLeaveForm} />
+      <Route path="/:orgSlug/documents/travel-expenses" component={TravelExpensesForm} />
+      <Route path="/:orgSlug/documents/travel-authorization" component={TravelAuthorizationForm} />
+      <Route path="/:orgSlug/documents/public-assistance" component={PublicAssistanceForm} />
+      <Route path="/:orgSlug/documents/volunteer-application" component={VolunteerApplicationForm} />
+      <Route path="/:orgSlug/documents/cash-count" component={CashCountForm} />
+      <Route path="/:orgSlug/form-tracking" component={FormTracking} />
+      <Route path="/:orgSlug/form-status" component={FormStatus} />
+      <Route path="/:orgSlug/masjid-outreach" component={MasjidOutreach} />
+      <Route path="/:orgSlug/organization-contacts" component={OrganizationContacts} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -138,16 +133,17 @@ function ManagerRouter() {
 function AuthenticatedApp({ userInfo, onLogout }: { userInfo: UserInfo; onLogout: () => void }) {
   const { toast } = useToast();
   const [location, setLocation] = useLocation();
+  const orgSlug = userInfo.orgSlug || "purehands";
 
   const style = {
     "--sidebar-width": "16rem",
   };
 
   useEffect(() => {
-    if (userInfo.orgSlug && location === "/") {
-      setLocation(`/${userInfo.orgSlug}`);
+    if (orgSlug && location === "/") {
+      setLocation(`/${orgSlug}`);
     }
-  }, [userInfo.orgSlug, location, setLocation]);
+  }, [orgSlug, location, setLocation]);
 
   const handleLogout = async () => {
     try {
@@ -164,33 +160,35 @@ function AuthenticatedApp({ userInfo, onLogout }: { userInfo: UserInfo; onLogout
   };
 
   return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <AppSidebar userRole={userInfo.role} />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <header className="flex items-center justify-between p-2 border-b">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground hidden md:block">
-                {userInfo.role === "manager" ? "Admin" : "Employee"}
-              </span>
-              <ThemeToggle />
-              <Button 
-                size="icon" 
-                variant="ghost" 
-                onClick={handleLogout}
-                data-testid="button-logout"
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
-          </header>
-          <main className="flex-1 overflow-auto">
-            {userInfo.role === "manager" ? <ManagerRouter /> : <EmployeeRouter userRegion={userInfo.region} />}
-          </main>
+    <OrgSlugProvider orgSlug={orgSlug}>
+      <SidebarProvider style={style as React.CSSProperties}>
+        <div className="flex h-screen w-full">
+          <AppSidebar userRole={userInfo.role} />
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <header className="flex items-center justify-between p-2 border-b">
+              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground hidden md:block">
+                  {userInfo.role === "manager" ? "Admin" : "Employee"}
+                </span>
+                <ThemeToggle />
+                <Button 
+                  size="icon" 
+                  variant="ghost" 
+                  onClick={handleLogout}
+                  data-testid="button-logout"
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </div>
+            </header>
+            <main className="flex-1 overflow-auto">
+              {userInfo.role === "manager" ? <ManagerRouter /> : <EmployeeRouter />}
+            </main>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
+    </OrgSlugProvider>
   );
 }
 
