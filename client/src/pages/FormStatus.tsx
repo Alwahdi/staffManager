@@ -15,6 +15,7 @@ import { FileText, Clock, CheckCircle, XCircle } from "lucide-react";
 import { Link } from "wouter";
 import type { FormSubmission } from "@shared/schema";
 import { format } from "date-fns";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 const formTypeLabels: Record<string, string> = {
   vacation_leave: "Vacation / Leave",
@@ -32,6 +33,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
 };
 
 export default function FormStatus() {
+  const { buildPath } = useOrgSlug();
   const { data: submissions, isLoading, error } = useQuery<FormSubmission[]>({
     queryKey: ["/api/form-submissions"],
   });
@@ -85,7 +87,7 @@ export default function FormStatus() {
             <p className="text-muted-foreground text-sm mb-4">
               You haven't submitted any forms yet.
             </p>
-            <Link href="/documents">
+            <Link href={buildPath("/documents")}>
               <Button data-testid="button-submit-form">Submit a New Form</Button>
             </Link>
           </CardContent>

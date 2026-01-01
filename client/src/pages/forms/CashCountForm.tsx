@@ -8,8 +8,10 @@ import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 export default function CashCountForm() {
+  const { buildPath } = useOrgSlug();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [date, setDate] = useState("");
   const [masjidPlace, setMasjidPlace] = useState("");
@@ -123,7 +125,7 @@ export default function CashCountForm() {
               </p>
             </div>
             <div className="flex flex-col gap-3 pt-4">
-              <Link href="/documents">
+              <Link href={buildPath("/documents")}>
                 <Button className="w-full" data-testid="button-return-documents">
                   <FileText className="h-4 w-4 mr-2" />
                   Return to Documents
@@ -142,7 +144,7 @@ export default function CashCountForm() {
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex items-center gap-4">
-        <Link href="/documents">
+        <Link href={buildPath("/documents")}>
           <Button variant="ghost" size="icon" data-testid="button-back">
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -482,7 +484,7 @@ export default function CashCountForm() {
             </div>
 
             <div className="flex justify-end gap-4 pt-4">
-              <Link href="/documents">
+              <Link href={buildPath("/documents")}>
                 <Button variant="outline" type="button" data-testid="button-cancel">Cancel</Button>
               </Link>
               <Button type="submit" disabled={submitMutation.isPending} data-testid="button-submit">

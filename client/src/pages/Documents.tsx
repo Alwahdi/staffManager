@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FileText, Calendar, Plane, HelpCircle, Users, DollarSign } from "lucide-react";
 import { Link } from "wouter";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 interface FormItem {
   id: string;
@@ -63,6 +63,8 @@ const forms: FormItem[] = [
 ];
 
 export default function Documents() {
+  const { buildPath } = useOrgSlug();
+
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div>
@@ -86,7 +88,7 @@ export default function Documents() {
               <CardDescription className="line-clamp-2">{form.description}</CardDescription>
             </CardHeader>
             <CardContent>
-              <Link href={form.url}>
+              <Link href={buildPath(form.url)}>
                 <Button className="w-full" data-testid={`button-open-${form.id}`}>
                   <FileText className="h-4 w-4 mr-2" />
                   Open Form

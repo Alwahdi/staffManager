@@ -7,6 +7,7 @@ import { FileText, Clock, CheckCircle, XCircle } from "lucide-react";
 import { Link } from "wouter";
 import type { FormSubmission } from "@shared/schema";
 import { format } from "date-fns";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 const formTypeLabels: Record<string, string> = {
   vacation_leave: "Vacation / Leave Request",
@@ -24,6 +25,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
 };
 
 export default function FormTracking() {
+  const { buildPath } = useOrgSlug();
   const { data: submissions, isLoading, error } = useQuery<FormSubmission[]>({
     queryKey: ["/api/form-submissions"],
   });
@@ -71,7 +73,7 @@ export default function FormTracking() {
           <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Form Tracking</h1>
           <p className="text-muted-foreground">Track your pending form submissions</p>
         </div>
-        <Link href="/form-history">
+        <Link href={buildPath("/form-history")}>
           <Button variant="outline" data-testid="button-view-history">
             <FileText className="h-4 w-4 mr-2" />
             View All History
@@ -89,7 +91,7 @@ export default function FormTracking() {
             <p className="text-muted-foreground text-sm mb-4">
               You don't have any forms waiting for approval.
             </p>
-            <Link href="/documents">
+            <Link href={buildPath("/documents")}>
               <Button data-testid="button-submit-form">Submit a New Form</Button>
             </Link>
           </CardContent>

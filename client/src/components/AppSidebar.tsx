@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Link, useLocation } from "wouter";
 import { Badge } from "@/components/ui/badge";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 interface MenuItem {
   title: string;
@@ -132,6 +133,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({ userRole }: AppSidebarProps) {
   const [location] = useLocation();
+  const { buildPath } = useOrgSlug();
 
   const menuItems = userRole === "manager" ? managerMenuItems : employeeMenuItems;
 
@@ -154,34 +156,37 @@ export function AppSidebar({ userRole }: AppSidebarProps) {
             <SidebarGroupLabel>{section.group}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {section.items.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild={!item.comingSoon}
-                      isActive={location === item.url}
-                      disabled={item.comingSoon}
-                      data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-                      className={item.comingSoon ? "opacity-60 cursor-not-allowed" : ""}
-                    >
-                      {item.comingSoon ? (
-                        <div className="flex items-center justify-between w-full">
-                          <div className="flex items-center gap-2">
-                            <item.icon className="h-4 w-4" />
-                            <span>{item.title}</span>
+                {section.items.map((item) => {
+                  const fullPath = buildPath(item.url);
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild={!item.comingSoon}
+                        isActive={location === fullPath}
+                        disabled={item.comingSoon}
+                        data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                        className={item.comingSoon ? "opacity-60 cursor-not-allowed" : ""}
+                      >
+                        {item.comingSoon ? (
+                          <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center gap-2">
+                              <item.icon className="h-4 w-4" />
+                              <span>{item.title}</span>
+                            </div>
+                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                              Coming Soon
+                            </Badge>
                           </div>
-                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                            Coming Soon
-                          </Badge>
-                        </div>
-                      ) : (
-                        <Link href={item.url}>
-                          <item.icon />
-                          <span>{item.title}</span>
-                        </Link>
-                      )}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                        ) : (
+                          <Link href={fullPath}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                          </Link>
+                        )}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow, subDays, isAfter } from "date-fns";
 import type { TimeEntry, Expense, PTORequest, FundraisingEvent, Employee, FormSubmission, MasjidOutreach } from "@shared/schema";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 interface DashboardProps {
   isManager?: boolean;
@@ -30,6 +31,7 @@ const regionColors: Record<string, string> = {
 };
 
 export default function Dashboard({ isManager = false, userRegion }: DashboardProps) {
+  const { buildPath } = useOrgSlug();
   const { data: employees = [], isLoading: loadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
@@ -286,7 +288,7 @@ export default function Dashboard({ isManager = false, userRegion }: DashboardPr
           </CardContent>
         </Card>
 
-        <Link href="/approvals">
+        <Link href={buildPath("/approvals")}>
           <Card className="hover-elevate cursor-pointer" data-testid="card-pending-approvals">
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center gap-3">

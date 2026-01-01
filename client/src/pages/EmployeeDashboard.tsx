@@ -10,12 +10,14 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import type { TimeEntry, Expense, PTORequest, Employee, FundraisingEvent } from "@shared/schema";
+import { useOrgSlug } from "@/contexts/OrgSlugContext";
 
 interface EmployeeDashboardProps {
   employeeId?: string;
 }
 
 export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps) {
+  const { buildPath } = useOrgSlug();
   const { data: employees = [], isLoading: loadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
@@ -234,7 +236,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link href="/time-entries">
+        <Link href={buildPath("/time-entries")}>
           <Card className="hover-elevate cursor-pointer" data-testid="card-quick-time">
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center justify-between">
@@ -255,7 +257,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
           </Card>
         </Link>
 
-        <Link href="/expenses">
+        <Link href={buildPath("/expenses")}>
           <Card className="hover-elevate cursor-pointer" data-testid="card-quick-expenses">
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center justify-between">
@@ -276,7 +278,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
           </Card>
         </Link>
 
-        <Link href="/pto-requests">
+        <Link href={buildPath("/pto-requests")}>
           <Card className="hover-elevate cursor-pointer" data-testid="card-quick-pto">
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center justify-between">
@@ -297,7 +299,7 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
           </Card>
         </Link>
 
-        <Link href="/my-fundraising">
+        <Link href={buildPath("/my-fundraising")}>
           <Card className="hover-elevate cursor-pointer" data-testid="card-quick-fundraising">
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center justify-between">
@@ -369,31 +371,31 @@ export default function EmployeeDashboard({ employeeId }: EmployeeDashboardProps
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              <Link href="/time-entries">
+              <Link href={buildPath("/time-entries")}>
                 <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-new-activity">
                   <Clock className="h-4 w-4" />
                   Log New Activity
                 </Button>
               </Link>
-              <Link href="/expenses">
+              <Link href={buildPath("/expenses")}>
                 <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-new-expense">
                   <DollarSign className="h-4 w-4" />
                   Submit Expense Report
                 </Button>
               </Link>
-              <Link href="/pto-requests">
+              <Link href={buildPath("/pto-requests")}>
                 <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-new-pto">
                   <Calendar className="h-4 w-4" />
                   Request Time Off
                 </Button>
               </Link>
-              <Link href="/my-fundraising">
+              <Link href={buildPath("/my-fundraising")}>
                 <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-new-fundraising">
                   <Heart className="h-4 w-4" />
                   Log Fundraising Event
                 </Button>
               </Link>
-              <Link href="/documents">
+              <Link href={buildPath("/documents")}>
                 <Button className="w-full justify-start gap-2" variant="outline" data-testid="button-documents">
                   <FileText className="h-4 w-4" />
                   View Forms & Documents
