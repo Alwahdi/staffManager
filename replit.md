@@ -73,6 +73,8 @@ Preferred communication style: Simple, everyday language.
 - bcrypt for password hashing
 - express-session with MemoryStore for session management
 - Optional `SESSION_SECRET` environment variable
+- ADMIN_REGISTRATION_CODE - Required for admin account registration (no fallback in production)
+- SEED_DEFAULT_USERS - Set to "true" to enable demo user seeding in production (disabled by default)
 
 **UI Libraries**:
 - Full Radix UI primitive suite for accessible components
