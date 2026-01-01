@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Heart, Calendar, MapPin, DollarSign, Loader2, Eye, Users } from "lucide-react";
+import { Plus, Heart, Calendar, MapPin, DollarSign, Loader2, Eye, Users, Clock, CheckCircle, Archive } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -153,9 +154,30 @@ export default function MyFundraisingEvents() {
     );
   };
 
-  const pendingCount = events.filter(e => e.status === "pending").length;
-  const approvedCount = events.filter(e => e.status === "approved").length;
-  const totalCollected = events.filter(e => e.status === "approved").reduce((sum, e) => sum + (e.collected || 0), 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const pendingEvents = events.filter(e => e.status === "pending");
+  const upcomingEvents = events.filter(e => {
+    if (e.status !== "approved") return false;
+    const eventDate = new Date(e.date);
+    eventDate.setHours(0, 0, 0, 0);
+    return eventDate >= today;
+  });
+  const archivedEvents = events.filter(e => {
+    if (e.status === "completed" || e.status === "rejected") return true;
+    if (e.status === "approved") {
+      const eventDate = new Date(e.date);
+      eventDate.setHours(0, 0, 0, 0);
+      return eventDate < today;
+    }
+    return false;
+  });
+  
+  const pendingCount = pendingEvents.length;
+  const upcomingCount = upcomingEvents.length;
+  const archivedCount = archivedEvents.length;
+  const totalCollected = events.filter(e => e.status === "approved" || e.status === "completed").reduce((sum, e) => sum + (e.collected || 0), 0);
 
   if (isLoading) {
     return (
@@ -289,30 +311,44 @@ export default function MyFundraisingEvents() {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card data-testid="card-total-events">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card data-testid="card-pending-events">
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-md">
-                <Heart className="h-5 w-5 text-primary" />
+              <div className="p-2 bg-yellow-500/10 rounded-md">
+                <Clock className="h-5 w-5 text-yellow-500" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Events</p>
-                <p className="text-xl font-bold">{events.length}</p>
+                <p className="text-xs text-muted-foreground">Pending</p>
+                <p className="text-xl font-bold">{pendingCount}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card data-testid="card-pending-events">
+        <Card data-testid="card-upcoming-events">
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-yellow-500/10 rounded-md">
-                <Calendar className="h-5 w-5 text-yellow-500" />
+              <div className="p-2 bg-green-500/10 rounded-md">
+                <CheckCircle className="h-5 w-5 text-green-500" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Pending Review</p>
-                <p className="text-xl font-bold">{pendingCount}</p>
+                <p className="text-xs text-muted-foreground">Upcoming</p>
+                <p className="text-xl font-bold">{upcomingCount}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-archived-events">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-muted rounded-md">
+                <Archive className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Archived</p>
+                <p className="text-xl font-bold">{archivedCount}</p>
               </div>
             </div>
           </CardContent>
@@ -321,8 +357,8 @@ export default function MyFundraisingEvents() {
         <Card data-testid="card-collected">
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-500/10 rounded-md">
-                <DollarSign className="h-5 w-5 text-green-500" />
+              <div className="p-2 bg-primary/10 rounded-md">
+                <DollarSign className="h-5 w-5 text-primary" />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Total Collected</p>
@@ -333,60 +369,191 @@ export default function MyFundraisingEvents() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">My Events</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {events.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <Heart className="h-12 w-12 mx-auto mb-4 opacity-20" />
-              <p>No fundraising events logged yet</p>
-              <p className="text-sm">Click "Log New Event" to get started</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Event Type</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Venue</TableHead>
-                    <TableHead className="text-right">Goal</TableHead>
-                    <TableHead className="text-right">Collected</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {events.map((event) => (
-                    <TableRow key={event.id} data-testid={`row-event-${event.id}`}>
-                      <TableCell className="font-medium max-w-[200px] truncate">
-                        {getEventTypeLabel(event.type)}
-                      </TableCell>
-                      <TableCell>{format(new Date(event.date), "MMM d, yyyy")}</TableCell>
-                      <TableCell className="max-w-[150px] truncate">{event.venue}</TableCell>
-                      <TableCell className="text-right">${(event.goal || 0).toLocaleString()}</TableCell>
-                      <TableCell className="text-right">${(event.collected || 0).toLocaleString()}</TableCell>
-                      <TableCell>{getStatusBadge(event.status)}</TableCell>
-                      <TableCell>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleView(event)}
-                          data-testid={`button-view-${event.id}`}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="pending" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="pending" data-testid="tab-pending">
+            <Clock className="h-4 w-4 mr-2" />
+            Pending ({pendingCount})
+          </TabsTrigger>
+          <TabsTrigger value="upcoming" data-testid="tab-upcoming">
+            <CheckCircle className="h-4 w-4 mr-2" />
+            Upcoming ({upcomingCount})
+          </TabsTrigger>
+          <TabsTrigger value="archived" data-testid="tab-archived">
+            <Archive className="h-4 w-4 mr-2" />
+            Archived ({archivedCount})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pending">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Pending Review</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {pendingEvents.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Clock className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                  <p>No pending events</p>
+                  <p className="text-sm">All your events have been reviewed</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event Type</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Venue</TableHead>
+                        <TableHead className="text-right">Goal</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {pendingEvents.map((event) => (
+                        <TableRow key={event.id} data-testid={`row-event-${event.id}`}>
+                          <TableCell className="font-medium max-w-[200px] truncate">
+                            {getEventTypeLabel(event.type)}
+                          </TableCell>
+                          <TableCell>{format(new Date(event.date), "MMM d, yyyy")}</TableCell>
+                          <TableCell className="max-w-[150px] truncate">{event.venue}</TableCell>
+                          <TableCell className="text-right">${(event.goal || 0).toLocaleString()}</TableCell>
+                          <TableCell>{getStatusBadge(event.status)}</TableCell>
+                          <TableCell>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleView(event)}
+                              data-testid={`button-view-${event.id}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="upcoming">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Upcoming Approved Events</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {upcomingEvents.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Calendar className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                  <p>No upcoming events</p>
+                  <p className="text-sm">Approved events will appear here</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event Type</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Venue</TableHead>
+                        <TableHead className="text-right">Goal</TableHead>
+                        <TableHead className="text-right">Collected</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {upcomingEvents.map((event) => (
+                        <TableRow key={event.id} data-testid={`row-event-${event.id}`}>
+                          <TableCell className="font-medium max-w-[200px] truncate">
+                            {getEventTypeLabel(event.type)}
+                          </TableCell>
+                          <TableCell>{format(new Date(event.date), "MMM d, yyyy")}</TableCell>
+                          <TableCell className="max-w-[150px] truncate">{event.venue}</TableCell>
+                          <TableCell className="text-right">${(event.goal || 0).toLocaleString()}</TableCell>
+                          <TableCell className="text-right">${(event.collected || 0).toLocaleString()}</TableCell>
+                          <TableCell>{getStatusBadge(event.status)}</TableCell>
+                          <TableCell>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleView(event)}
+                              data-testid={`button-view-${event.id}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="archived">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Archived / Completed Events</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {archivedEvents.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Archive className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                  <p>No archived events</p>
+                  <p className="text-sm">Completed and past events will appear here</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event Type</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Venue</TableHead>
+                        <TableHead className="text-right">Goal</TableHead>
+                        <TableHead className="text-right">Collected</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {archivedEvents.map((event) => (
+                        <TableRow key={event.id} data-testid={`row-event-${event.id}`}>
+                          <TableCell className="font-medium max-w-[200px] truncate">
+                            {getEventTypeLabel(event.type)}
+                          </TableCell>
+                          <TableCell>{format(new Date(event.date), "MMM d, yyyy")}</TableCell>
+                          <TableCell className="max-w-[150px] truncate">{event.venue}</TableCell>
+                          <TableCell className="text-right">${(event.goal || 0).toLocaleString()}</TableCell>
+                          <TableCell className="text-right">${(event.collected || 0).toLocaleString()}</TableCell>
+                          <TableCell>{getStatusBadge(event.status)}</TableCell>
+                          <TableCell>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleView(event)}
+                              data-testid={`button-view-${event.id}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent>
