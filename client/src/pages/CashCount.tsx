@@ -4,6 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Plus, 
   Send, 
@@ -28,9 +35,22 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 
+interface FundraisingEvent {
+  id: string;
+  type: string;
+  date: string;
+  venue: string;
+  guest: string | null;
+  speaker: string | null;
+  goal: number;
+  collected: number;
+  status: string;
+}
+
 interface CashCountData {
   id: string;
   employeeId: string;
+  fundraisingEventId: string | null;
   date: string;
   formData: {
     masjidPlace: string;
@@ -82,6 +102,7 @@ export default function CashCountPage() {
   const { toast } = useToast();
 
   const [date, setDate] = useState("");
+  const [selectedFundraisingEventId, setSelectedFundraisingEventId] = useState<string>("");
   const [masjidPlace, setMasjidPlace] = useState("");
   const [address, setAddress] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -108,6 +129,10 @@ export default function CashCountPage() {
 
   const { data: cashCounts = [], isLoading } = useQuery<CashCountData[]>({
     queryKey: ["/api/cash-counts"],
+  });
+
+  const { data: fundraisingEvents = [] } = useQuery<FundraisingEvent[]>({
+    queryKey: ["/api/fundraising-events"],
   });
 
   const { data: versions = [] } = useQuery<CashCountVersion[]>({
@@ -143,6 +168,7 @@ export default function CashCountPage() {
 
   const resetForm = () => {
     setDate("");
+    setSelectedFundraisingEventId("");
     setMasjidPlace("");
     setAddress("");
     setContactPhone("");
@@ -163,6 +189,7 @@ export default function CashCountPage() {
 
   const populateFormFromData = (data: CashCountData) => {
     setDate(data.date);
+    setSelectedFundraisingEventId(data.fundraisingEventId || "");
     setMasjidPlace(data.formData.masjidPlace || "");
     setAddress(data.formData.address || "");
     setContactPhone(data.formData.contactPhone || "");
@@ -203,6 +230,7 @@ export default function CashCountPage() {
       };
       return apiRequest("POST", "/api/cash-counts", {
         date,
+        fundraisingEventId: selectedFundraisingEventId && selectedFundraisingEventId !== "none" ? selectedFundraisingEventId : null,
         formData,
         version: 1,
       });
@@ -247,6 +275,7 @@ export default function CashCountPage() {
       };
       return apiRequest("PATCH", `/api/cash-counts/${id}`, {
         date,
+        fundraisingEventId: selectedFundraisingEventId && selectedFundraisingEventId !== "none" ? selectedFundraisingEventId : null,
         formData,
         editReason,
       });
@@ -309,6 +338,11 @@ export default function CashCountPage() {
     setIsHistoryDialogOpen(true);
   };
 
+  const getLinkedEvent = (eventId: string | null) => {
+    if (!eventId) return null;
+    return fundraisingEvents.find(e => e.id === eventId);
+  };
+
   const renderCashCountForm = (isEdit: boolean = false) => (
     <form onSubmit={isEdit ? handleEditSubmit : handleSubmit} className="space-y-6">
       {isEdit && (
@@ -324,6 +358,31 @@ export default function CashCountPage() {
           />
         </div>
       )}
+
+      <div className="space-y-2">
+          <Label htmlFor="fundraisingEvent">Link to Fundraising Event</Label>
+          <Select 
+            value={selectedFundraisingEventId} 
+            onValueChange={setSelectedFundraisingEventId}
+          >
+            <SelectTrigger data-testid="select-fundraising-event">
+              <SelectValue placeholder="Select a fundraising event (optional)" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No linked event</SelectItem>
+              {fundraisingEvents.map((event) => (
+                <SelectItem key={event.id} value={event.id}>
+                  {event.type} - {event.venue} ({format(new Date(event.date), "MMM d, yyyy")})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {selectedFundraisingEventId && selectedFundraisingEventId !== "none" && (
+            <p className="text-xs text-muted-foreground">
+              Event ID: {selectedFundraisingEventId.slice(0, 8)}...
+            </p>
+          )}
+        </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -749,7 +808,9 @@ export default function CashCountPage() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {cashCounts.map((cashCount) => (
+          {cashCounts.map((cashCount) => {
+            const linkedEvent = getLinkedEvent(cashCount.fundraisingEventId);
+            return (
             <Card key={cashCount.id} data-testid={`card-cash-count-${cashCount.id}`}>
               <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-2">
                 <div className="flex items-center gap-3 flex-wrap">
@@ -759,6 +820,11 @@ export default function CashCountPage() {
                   {cashCount.version > 1 && (
                     <Badge variant="secondary" data-testid={`badge-version-${cashCount.id}`}>
                       v{cashCount.version}
+                    </Badge>
+                  )}
+                  {linkedEvent && (
+                    <Badge variant="outline" data-testid={`badge-event-${cashCount.id}`}>
+                      Event: {linkedEvent.type}
                     </Badge>
                   )}
                 </div>
@@ -818,7 +884,8 @@ export default function CashCountPage() {
                 )}
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -832,6 +899,36 @@ export default function CashCountPage() {
           </DialogHeader>
           {selectedCashCount && (
             <div className="space-y-4">
+              {selectedCashCount.fundraisingEventId && (
+                <div className="border rounded-md p-3 bg-muted/50">
+                  <h4 className="font-semibold text-sm mb-2">Linked Fundraising Event</h4>
+                  {(() => {
+                    const event = getLinkedEvent(selectedCashCount.fundraisingEventId);
+                    return event ? (
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Event Type:</span>
+                          <p className="font-medium capitalize">{event.type}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Venue:</span>
+                          <p className="font-medium">{event.venue}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Event Date:</span>
+                          <p className="font-medium">{format(new Date(event.date), "MMM d, yyyy")}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Event ID:</span>
+                          <p className="font-medium font-mono text-xs">{event.id.slice(0, 8)}...</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Event not found (ID: {selectedCashCount.fundraisingEventId.slice(0, 8)}...)</p>
+                    );
+                  })()}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <span className="text-muted-foreground text-sm">Location</span>

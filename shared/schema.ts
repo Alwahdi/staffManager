@@ -125,6 +125,7 @@ export const formSubmissions = pgTable("form_submissions", {
 export const cashCounts = pgTable("cash_counts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   employeeId: varchar("employee_id").notNull(),
+  fundraisingEventId: varchar("fundraising_event_id"),
   date: date("date").notNull(),
   formData: jsonb("form_data").notNull(),
   version: integer("version").notNull().default(1),
